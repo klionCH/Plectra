@@ -11,19 +11,21 @@
   import PlaylistList from "../components/PlaylistList.svelte";
   import PlaylistSheet, { type PlaylistTask } from "../components/PlaylistSheet.svelte";
   import SongList from "../components/SongList.svelte";
-  import type { Playlist, PlaylistEntry, Song } from "../lib/api";
+  import type { Album, Playlist, PlaylistEntry, Song } from "../lib/api";
   import { artistName, groupByArtist } from "../lib/artists";
   import { messageFor, wasCancelled } from "../lib/errors";
+  import { whenIdle } from "../lib/idle";
   import { Library } from "../lib/library.svelte";
   import type { Player } from "../lib/player.svelte";
   import { songCount } from "../lib/playlist-entries";
   import { overlayClosed } from "../lib/overlay";
   import { Playlists } from "../lib/playlists.svelte";
   import { Router } from "../lib/router.svelte";
-  import { PLAYLISTS_LINK, playlistLink, searchLink } from "../lib/routes";
+  import { PLAYLISTS_LINK, playlistLink, searchLink, SETTINGS_LINK } from "../lib/routes";
   import PlaylistPage from "./PlaylistPage.svelte";
   import Queue from "./Queue.svelte";
   import Search from "./Search.svelte";
+  import Settings from "./Settings.svelte";
 
   type Props = {
     player: Player;
@@ -33,6 +35,7 @@
   };
   let { player, streamUrl, onChangeFolder, onSignOut }: Props = $props();
 
+  const OPEN_PLAYER_AFTER_MS = 60_000;
   const VIEWS = [
     { page: "albums", label: "Albums" },
     { page: "artists", label: "Artists" },
@@ -68,6 +71,7 @@
     if (openAlbum) return [{ label: "Add to playlist", run: () => addToPlaylist(openSongs) }];
     const general = [
       { label: "Scan again", run: scan },
+      { label: "Settings", run: () => (location.hash = SETTINGS_LINK) },
       { label: "Change music folder", run: onChangeFolder },
       { label: "Sign out", run: signOut },
     ];
@@ -90,11 +94,18 @@
     void open();
     const stopSync = playlists.start();
     const stopRouter = router.start();
+    const stopIdle = whenIdle(window, OPEN_PLAYER_AFTER_MS, showPlayingSong);
     return () => {
       stopSync();
       stopRouter();
+      stopIdle();
     };
   });
+
+  /** A sheet that waits for an answer stays on top. */
+  function showPlayingSong() {
+    if (player.isPlaying && !task) isPlayerOpen = true;
+  }
 
   async function open() {
     await reportProblems(() => playlists.load());
@@ -168,6 +179,7 @@
   }
 
   const play = (songs: Song[], position: number) => player.playFrom(songs, position, streamUrl);
+  const playAlbum = (album: Album) => play(library.songsOf(album.id), 0);
 </script>
 
 <main class="library">
@@ -220,6 +232,8 @@
 
   {#if route.page === "queue"}
     <Queue {player} />
+  {:else if route.page === "settings"}
+    <Settings />
   {:else if route.page === "playlists"}
     <h1 class="visually-hidden">Playlists</h1>
     <button
@@ -261,7 +275,7 @@
     {/if}
   {:else if route.page === "albums"}
     <h1 class="visually-hidden">Albums</h1>
-    <AlbumGrid albums={library.albums} {streamUrl} />
+    <AlbumGrid albums={library.albums} {streamUrl} onPlay={playAlbum} />
   {:else if route.page === "artists"}
     <h1 class="visually-hidden">Artists</h1>
     <ArtistList artists={groupByArtist(library.albums)} {streamUrl} />
@@ -282,6 +296,7 @@
       playingId={player.song?.id}
       onSearch={(query) => router.replace(searchLink(query))}
       onPlay={play}
+      onPlayAlbum={playAlbum}
       onPlayNext={playNext}
       onAdd={addToPlaylist}
     />
@@ -292,6 +307,7 @@
         (album) => artistName(album).toLowerCase() === route.name.toLowerCase(),
       )}
       {streamUrl}
+      onPlay={playAlbum}
     />
   {:else if openAlbum}
     <AlbumPage
