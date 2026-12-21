@@ -1,0 +1,76 @@
+import * as api from "./api";
+import { ApiError, type Album, type ScanProgress, type Song } from "./api";
+import { messageFor, wasCancelled } from "./errors";
+
+/** Often enough to see the library grow during the first scan, without sorting it constantly. */
+const REFRESH_INTERVAL_MS = 3000;
+
+export class Library {
+  albums = $state.raw<Album[]>([]);
+  songs = $state.raw<Song[]>([]);
+  readonly #albumsById = $derived(new Map(this.albums.map((album) => [album.id, album])));
+  isLoaded = $state(false);
+  isScanning = $state(false);
+  progress = $state.raw<ScanProgress | null>(null);
+  problem = $state("");
+  #lastRefresh = 0;
+
+  album(id: number): Album | undefined {
+    return this.#albumsById.get(id);
+  }
+
+  songsOf(album: number): Song[] {
+    return this.songs.filter((song) => song.albumId === album);
+  }
+
+  /** Shows the saved songs first, then looks for changes on Nextcloud. */
+  async open() {
+    try {
+      await this.#refresh();
+    } catch (error) {
+      this.problem = messageFor(error);
+    }
+    this.isLoaded = true;
+    await this.scan();
+  }
+
+  async scan() {
+    if (this.isScanning) return;
+    this.isScanning = true;
+    this.problem = "";
+    try {
+      const summary = await api.scan((progress) => this.#showProgress(progress));
+      await this.#refresh();
+      if (summary.skipped > 0) this.problem = skippedMessage(summary.skipped);
+    } catch (error) {
+      if (!wasCancelled(error)) this.problem = this.#scanProblem(error);
+    } finally {
+      this.isScanning = false;
+      this.progress = null;
+    }
+  }
+
+  #showProgress(progress: ScanProgress) {
+    this.progress = progress;
+    if (Date.now() - this.#lastRefresh < REFRESH_INTERVAL_MS) return;
+    this.#refresh().catch((error) => (this.problem = messageFor(error)));
+  }
+
+  #scanProblem(error: unknown): string {
+    const isOffline = error instanceof ApiError && error.kind === "unreachable";
+    if (isOffline && this.songs.length > 0) return "Your Nextcloud can’t be reached. Showing saved songs.";
+    return messageFor(error);
+  }
+
+  async #refresh() {
+    this.#lastRefresh = Date.now();
+    const { albums, songs } = await api.libraryContent();
+    this.albums = albums;
+    this.songs = songs;
+  }
+}
+
+const skippedMessage = (count: number) =>
+  count === 1
+    ? "1 song couldn’t be read. Scan again to retry."
+    : `${count} songs couldn’t be read. Scan again to retry.`;
