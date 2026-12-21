@@ -79,6 +79,10 @@ export const libraryContent = () => call<LibraryContent>("library");
 /** Downloads a song ahead of time, so it starts without waiting. */
 export const prepareSong = (song: number) => call<void>("prepare_song", { song });
 
+/** Phones and tablets put apps to sleep that are not visible, unless they play music. */
+export const startBackgroundPlayback = () => call<void>("start_background_playback");
+export const stopBackgroundPlayback = () => call<void>("stop_background_playback");
+
 export const songUrl = (streamUrl: string, song: number) => `${streamUrl}/songs/${song}`;
 export const coverUrl = (streamUrl: string, album: number) => `${streamUrl}/covers/${album}`;
 

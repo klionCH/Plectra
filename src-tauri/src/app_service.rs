@@ -21,5 +21,5 @@ impl AppService {
 
 async fn open(app: &AppHandle) -> Result<MusicService> {
     let folder = app.path().app_data_dir().map_err(|cause| Error::Storage(cause.into()))?;
-    MusicService::open(&folder, Arc::new(SystemKeychain)).await
+    MusicService::open(&folder, Arc::new(SystemKeychain::of(app))).await
 }

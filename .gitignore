@@ -3,6 +3,8 @@ node_modules/
 /dist/
 target/
 /src-tauri/gen/schemas/
+*.apk
+*.aab
 
 # Local configuration
 .env

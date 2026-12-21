@@ -62,6 +62,11 @@
       isBusy = false;
     }
   }
+
+  function createInstead(songs: number[]) {
+    problem = "";
+    onTask({ kind: "create", songs });
+  }
 </script>
 
 <Sheet title={TITLES[task.kind]} {problem} {onClose}>
@@ -96,7 +101,7 @@
       type="button"
       class="button button--primary"
       disabled={isBusy}
-      onclick={() => onTask({ kind: "create", songs })}
+      onclick={() => createInstead(songs)}
     >
       New playlist
     </button>

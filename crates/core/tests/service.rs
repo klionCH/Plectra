@@ -139,6 +139,20 @@ async fn sign_in_can_be_cancelled_while_waiting() {
 }
 
 #[tokio::test]
+async fn sign_in_survives_a_short_interruption() {
+    let app = App::signed_out().await;
+    app.service.start_sign_in(&app.nextcloud.address(), None).await.unwrap();
+    app.nextcloud.turn_off();
+    let come_back = async {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        app.nextcloud.turn_on();
+        app.nextcloud.approve_sign_in();
+    };
+    let (result, ()) = tokio::join!(app.service.finish_sign_in(), come_back);
+    assert!(result.is_ok());
+}
+
+#[tokio::test]
 async fn address_without_a_server_is_unreachable() {
     let app = App::signed_out().await;
     let result = app.service.start_sign_in("http://127.0.0.1:1", None).await;

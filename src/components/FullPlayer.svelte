@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { coverUrl, type Album } from "../lib/api";
   import { artistName } from "../lib/artists";
+  import { closeOnBack, overlayClosed } from "../lib/overlay";
   import type { Player } from "../lib/player.svelte";
   import { QUEUE_LINK } from "../lib/routes";
   import Cover from "./Cover.svelte";
@@ -20,7 +21,17 @@
 
   let dialog: HTMLDialogElement;
 
-  onMount(() => dialog.showModal());
+  onMount(() => {
+    dialog.showModal();
+    return closeOnBack(() => dialog.close());
+  });
+
+  async function showQueue(event: MouseEvent) {
+    event.preventDefault();
+    dialog.close();
+    await overlayClosed();
+    location.hash = QUEUE_LINK;
+  }
 </script>
 
 <dialog class="player glass" aria-label="Player" bind:this={dialog} onclose={onClose}>
@@ -30,7 +41,7 @@
       href={QUEUE_LINK}
       aria-label="Up next"
       title="Up next"
-      onclick={() => dialog.close()}
+      onclick={showQueue}
     >
       <Icon name="queue" />
     </a>

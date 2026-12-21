@@ -9,6 +9,8 @@ use super::HttpClient;
 use crate::{Error, Result};
 
 const POLL_INTERVAL: Duration = Duration::from_secs(1);
+/// Phones pause the app while the browser is open, which can cut the connection.
+const MAX_FAILURES_IN_A_ROW: u32 = 10;
 /// Nextcloud forgets an unfinished sign-in after 20 minutes.
 const SIGN_IN_LIFETIME: Duration = Duration::from_secs(20 * 60);
 
@@ -91,18 +93,27 @@ impl PendingSignIn {
     }
 
     async fn poll_until_approved(&self) -> Result<AppPassword> {
+        let mut failures = 0;
         loop {
             let request = self
                 .http
                 .requests()
                 .post(self.poll.endpoint.clone())
                 .form(&[("token", &self.poll.token)]);
-            let response = self.http.send_unchecked(request).await?;
-            match response.status() {
-                StatusCode::OK => return response.json().await.map_err(Error::unexpected),
-                StatusCode::NOT_FOUND => time::sleep(POLL_INTERVAL).await,
-                status => return Err(Error::Server { status: status.as_u16() }),
+            let failure = match self.http.send_unchecked(request).await {
+                Ok(response) => match response.status() {
+                    StatusCode::OK => return response.json().await.map_err(Error::unexpected),
+                    StatusCode::NOT_FOUND => None,
+                    status => Some(Error::Server { status: status.as_u16() }),
+                },
+                Err(error @ Error::Unreachable(_)) => Some(error),
+                Err(error) => return Err(error),
+            };
+            failures = if failure.is_some() { failures + 1 } else { 0 };
+            if let Some(error) = failure.filter(|_| failures > MAX_FAILURES_IN_A_ROW) {
+                return Err(error);
             }
+            time::sleep(POLL_INTERVAL).await;
         }
     }
 }
