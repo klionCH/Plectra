@@ -74,9 +74,17 @@ export class Player {
   }
 
   toggle() {
-    if (this.isPlaying) this.#audio.pause();
-    else if (this.error) this.#start(this.#queue);
-    else this.#play();
+    if (this.isPlaying) this.pause();
+    else this.play();
+  }
+
+  play() {
+    if (this.error) this.#start(this.#queue);
+    else if (this.song) this.#play();
+  }
+
+  pause() {
+    this.#audio.pause();
   }
 
   next() {
