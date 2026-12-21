@@ -16,7 +16,7 @@ use std::{
 
 use axum::{
     Router,
-    body::Body,
+    body::{Body, Bytes},
     extract::State,
     http::{HeaderMap, Method, StatusCode, Uri, header},
     response::{IntoResponse, Response},
@@ -46,6 +46,7 @@ pub struct MockNextcloud {
 struct Shared {
     address: Mutex<String>,
     files: Mutex<BTreeMap<String, Vec<u8>>>,
+    created_folders: Mutex<BTreeSet<String>>,
     is_off: AtomicBool,
     broken_files: Mutex<BTreeSet<String>>,
     approved: AtomicBool,
@@ -95,8 +96,17 @@ impl MockNextcloud {
         self.shared.is_off.store(true, Ordering::SeqCst);
     }
 
+    pub fn turn_on(&self) {
+        self.shared.is_off.store(false, Ordering::SeqCst);
+    }
+
     pub fn put(&self, path: &str, content: impl Into<Vec<u8>>) {
         self.shared.files.lock().unwrap().insert(path.to_owned(), content.into());
+    }
+
+    pub fn text(&self, path: &str) -> Option<String> {
+        let files = self.shared.files.lock().unwrap();
+        files.get(path).map(|content| String::from_utf8(content.clone()).unwrap())
     }
 
     pub fn remove(&self, path: &str) {
@@ -129,6 +139,7 @@ async fn answer(
     method: Method,
     uri: Uri,
     headers: HeaderMap,
+    body: Bytes,
 ) -> Response {
     let path = percent_decode_str(uri.path()).decode_utf8().unwrap().into_owned();
     if mock.shared.is_off.load(Ordering::SeqCst) {
@@ -148,7 +159,7 @@ async fn answer(
             mock.revoke_password();
             StatusCode::OK.into_response()
         }
-        _ => mock.answer_file_request(&method, &path, &headers),
+        _ => mock.answer_file_request(&method, &path, &headers, body),
     }
 }
 
@@ -177,7 +188,13 @@ impl MockNextcloud {
             && headers.get(header::AUTHORIZATION).is_some_and(|value| value == AUTHORIZATION)
     }
 
-    fn answer_file_request(&self, method: &Method, path: &str, headers: &HeaderMap) -> Response {
+    fn answer_file_request(
+        &self,
+        method: &Method,
+        path: &str,
+        headers: &HeaderMap,
+        body: Bytes,
+    ) -> Response {
         let Some(path) = path.strip_prefix(&format!("{FILES}{USER_ID}")) else {
             return StatusCode::NOT_FOUND.into_response();
         };
@@ -185,12 +202,72 @@ impl MockNextcloud {
         match method.as_str() {
             "PROPFIND" => self.list(path),
             "GET" => self.download(path, headers),
+            "MKCOL" => self.create_folder(path),
+            _ if !self.meets_conditions(path, headers) => {
+                StatusCode::PRECONDITION_FAILED.into_response()
+            }
+            "PUT" => self.upload(path, body),
+            "MOVE" => self.rename(path, headers),
+            "DELETE" => self.delete(path),
             _ => StatusCode::METHOD_NOT_ALLOWED.into_response(),
         }
     }
 
+    fn meets_conditions(&self, path: &str, headers: &HeaderMap) -> bool {
+        let files = self.shared.files.lock().unwrap();
+        let current = files.get(path).map(quoted_etag);
+        let is_new = !headers.contains_key(header::IF_NONE_MATCH) || current.is_none();
+        let expected = headers.get(header::IF_MATCH).map(|etag| etag.to_str().unwrap().to_owned());
+        is_new && (expected.is_none() || expected == current)
+    }
+
+    fn create_folder(&self, path: &str) -> Response {
+        let is_new = !self.has_folder(path);
+        self.shared.created_folders.lock().unwrap().insert(path.to_owned());
+        if is_new { StatusCode::CREATED } else { StatusCode::METHOD_NOT_ALLOWED }.into_response()
+    }
+
+    fn has_folder(&self, path: &str) -> bool {
+        let files = self.shared.files.lock().unwrap();
+        self.shared.created_folders.lock().unwrap().contains(path)
+            || files.keys().any(|file| file.starts_with(&format!("{path}/")))
+    }
+
+    fn upload(&self, path: &str, content: Bytes) -> Response {
+        if self.shared.broken_files.lock().unwrap().contains(path) {
+            return StatusCode::FORBIDDEN.into_response();
+        }
+        let folder = path.rsplit_once('/').map_or("", |(folder, _)| folder);
+        if !folder.is_empty() && !self.has_folder(folder) {
+            return StatusCode::CONFLICT.into_response();
+        }
+        self.put(path, content.to_vec());
+        (StatusCode::CREATED, [(header::ETAG, quoted_etag(&content.to_vec()))]).into_response()
+    }
+
+    fn rename(&self, path: &str, headers: &HeaderMap) -> Response {
+        let destination = headers["destination"].to_str().unwrap();
+        let destination = percent_decode_str(destination).decode_utf8().unwrap().into_owned();
+        let (_, target) = destination.split_once(&format!("{FILES}{USER_ID}/")).unwrap();
+        let mut files = self.shared.files.lock().unwrap();
+        if files.contains_key(target) && headers["overwrite"] == "F" {
+            return StatusCode::PRECONDITION_FAILED.into_response();
+        }
+        let Some(content) = files.remove(path) else {
+            return StatusCode::NOT_FOUND.into_response();
+        };
+        files.insert(target.to_owned(), content);
+        StatusCode::CREATED.into_response()
+    }
+
+    fn delete(&self, path: &str) -> Response {
+        self.remove(path);
+        StatusCode::NO_CONTENT.into_response()
+    }
+
     fn list(&self, folder: &str) -> Response {
         self.shared.listings.fetch_add(1, Ordering::SeqCst);
+        let exists = folder.is_empty() || self.has_folder(folder);
         let files = self.shared.files.lock().unwrap();
         let prefix = if folder.is_empty() { String::new() } else { format!("{folder}/") };
         let mut folders = BTreeSet::new();
@@ -204,7 +281,7 @@ impl MockNextcloud {
                 None => entries += &file_entry(path, content),
             }
         }
-        if folders.is_empty() && entries.is_empty() && !folder.is_empty() {
+        if !exists {
             return StatusCode::NOT_FOUND.into_response();
         }
         folders.insert(folder.to_owned());
@@ -282,6 +359,10 @@ fn entry(path: &str, etag: &str, properties: &str) -> String {
          {properties}</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>",
         address.join("/")
     )
+}
+
+fn quoted_etag(content: &Vec<u8>) -> String {
+    format!("\"{}\"", etag(&content))
 }
 
 fn etag(content: &impl Hash) -> String {

@@ -9,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use crate::{Result, albums::StoredSong, tags::Tags};
 
 /// Raise this whenever the tables change. The library is then rebuilt by the next scan.
-const SCHEMA_VERSION: u32 = 2;
+const SCHEMA_VERSION: u32 = 3;
 
 const CREATE_TABLES: &str = "
     DROP TABLE IF EXISTS songs;
@@ -37,7 +37,17 @@ const CREATE_TABLES: &str = "
     );
 ";
 
-/// The library as it was at the last scan. It is a cache and can always be rebuilt.
+/// Never dropped, unlike the library: it can hold changes that are not on Nextcloud yet.
+const CREATE_PLAYLISTS: &str = "
+    CREATE TABLE IF NOT EXISTS playlist_files (
+        file TEXT PRIMARY KEY,
+        etag TEXT,
+        content BLOB NOT NULL,
+        is_changed INTEGER NOT NULL
+    );
+";
+
+/// The library as it was at the last scan, which can always be rebuilt, and the playlists.
 pub struct Database {
     connection: Mutex<Connection>,
 }
@@ -48,6 +58,15 @@ pub struct StoredFile {
     pub path: String,
     pub etag: String,
     pub size: u64,
+}
+
+pub struct StoredPlaylist {
+    pub file: String,
+    /// The version on Nextcloud that `content` is based on. Empty if it was never uploaded.
+    pub etag: Option<String>,
+    pub content: Vec<u8>,
+    /// True if `content` still has to be uploaded.
+    pub is_changed: bool,
 }
 
 pub struct ScannedSong {
@@ -65,6 +84,7 @@ impl Database {
             connection.execute_batch(CREATE_TABLES)?;
             connection.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
+        connection.execute_batch(CREATE_PLAYLISTS)?;
         Ok(Self { connection: Mutex::new(connection) })
     }
 
@@ -183,10 +203,105 @@ impl Database {
         Ok(transaction.commit()?)
     }
 
-    pub fn clear(&self) -> Result<()> {
+    pub fn playlists(&self) -> Result<Vec<StoredPlaylist>> {
+        let connection = self.connection();
+        let mut statement =
+            connection.prepare("SELECT file, etag, content, is_changed FROM playlist_files")?;
+        let playlists = statement.query_map([], stored_playlist)?;
+        Ok(playlists.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn playlist(&self, file: &str) -> Result<Option<StoredPlaylist>> {
+        let connection = self.connection();
+        let query = "SELECT file, etag, content, is_changed FROM playlist_files WHERE file = ?1";
+        Ok(connection.query_row(query, [file], stored_playlist).optional()?)
+    }
+
+    /// Adds a playlist that is not on Nextcloud yet.
+    pub fn add_playlist(&self, file: &str, content: &[u8]) -> Result<()> {
+        self.connection().execute(
+            "INSERT INTO playlist_files (file, etag, content, is_changed) VALUES (?1, NULL, ?2, 1)",
+            params![file, content],
+        )?;
+        Ok(())
+    }
+
+    /// Replaces the content, unless it is no longer `previous`. Returns whether it was replaced.
+    pub fn change_playlist(&self, file: &str, previous: &[u8], content: &[u8]) -> Result<bool> {
+        let changed = self.connection().execute(
+            "UPDATE playlist_files SET content = ?3, is_changed = 1
+             WHERE file = ?1 AND content = ?2",
+            params![file, previous, content],
+        )?;
+        Ok(changed > 0)
+    }
+
+    /// Takes over the version on Nextcloud, unless there are changes that were not uploaded.
+    pub fn save_downloaded_playlist(&self, file: &str, etag: &str, content: &[u8]) -> Result<()> {
+        self.connection().execute(
+            "INSERT INTO playlist_files (file, etag, content, is_changed) VALUES (?1, ?2, ?3, 0)
+             ON CONFLICT (file) DO UPDATE SET etag = excluded.etag, content = excluded.content
+             WHERE is_changed = 0",
+            params![file, etag, content],
+        )?;
+        Ok(())
+    }
+
+    /// Changes made during the upload still count as changed.
+    pub fn mark_playlist_uploaded(&self, file: &str, etag: &str, uploaded: &[u8]) -> Result<()> {
+        self.connection().execute(
+            "UPDATE playlist_files SET etag = ?2, is_changed = (content <> ?3) WHERE file = ?1",
+            params![file, etag, uploaded],
+        )?;
+        Ok(())
+    }
+
+    /// Moves the changed version to `copy` and puts the version on Nextcloud in its place.
+    pub fn keep_both_playlists(
+        &self,
+        file: &str,
+        copy: &str,
+        etag: &str,
+        content: &[u8],
+    ) -> Result<()> {
+        let mut connection = self.connection();
+        let transaction = connection.transaction()?;
+        transaction.execute(
+            "UPDATE playlist_files SET file = ?2, etag = NULL, is_changed = 1 WHERE file = ?1",
+            [file, copy],
+        )?;
+        transaction.execute(
+            "INSERT INTO playlist_files (file, etag, content, is_changed) VALUES (?1, ?2, ?3, 0)",
+            params![file, etag, content],
+        )?;
+        Ok(transaction.commit()?)
+    }
+
+    pub fn rename_playlist(&self, file: &str, renamed: &str) -> Result<()> {
+        self.connection()
+            .execute("UPDATE playlist_files SET file = ?2 WHERE file = ?1", [file, renamed])?;
+        Ok(())
+    }
+
+    pub fn delete_playlist(&self, file: &str) -> Result<()> {
+        self.connection().execute("DELETE FROM playlist_files WHERE file = ?1", [file])?;
+        Ok(())
+    }
+
+    pub fn delete_unchanged_playlist(&self, file: &str) -> Result<()> {
+        self.connection()
+            .execute("DELETE FROM playlist_files WHERE file = ?1 AND is_changed = 0", [file])?;
+        Ok(())
+    }
+
+    pub fn clear_library(&self) -> Result<()> {
         Ok(self
             .connection()
             .execute_batch("DELETE FROM songs; DELETE FROM folders; DELETE FROM covers;")?)
+    }
+
+    pub fn clear_playlists(&self) -> Result<()> {
+        Ok(self.connection().execute_batch("DELETE FROM playlist_files;")?)
     }
 
     fn etags(&self, query: &str) -> Result<HashMap<String, String>> {
@@ -203,4 +318,13 @@ impl Database {
 
 fn stored_file(row: &Row) -> rusqlite::Result<StoredFile> {
     Ok(StoredFile { path: row.get(0)?, etag: row.get(1)?, size: row.get(2)? })
+}
+
+fn stored_playlist(row: &Row) -> rusqlite::Result<StoredPlaylist> {
+    Ok(StoredPlaylist {
+        file: row.get(0)?,
+        etag: row.get(1)?,
+        content: row.get(2)?,
+        is_changed: row.get(3)?,
+    })
 }

@@ -18,6 +18,14 @@ pub fn run() {
             commands::library,
             commands::prepare_song,
             commands::scan,
+            commands::playlists,
+            commands::sync_playlists,
+            commands::create_playlist,
+            commands::add_to_playlist,
+            commands::save_playlist,
+            commands::rename_playlist,
+            commands::delete_playlist,
+            commands::import_playlist,
         ])
         .run(tauri::generate_context!())
         .expect("the app window could not be started");

@@ -29,6 +29,23 @@ pub enum Error {
     NoMusicFolder,
     #[error("“{path}” is no longer on your Nextcloud. Scan again to update your library.")]
     NotFound { path: String },
+    /// The file on Nextcloud is not in the state that a change expected.
+    #[error("The file was changed somewhere else, so your change wasn’t saved. Try again.")]
+    Conflict,
+    #[error(
+        "This playlist was changed somewhere else, so your change wasn’t saved. You now see the latest version."
+    )]
+    PlaylistChanged,
+    #[error("There is already a playlist called “{name}”. Choose another name.")]
+    PlaylistExists { name: String },
+    #[error("The playlist “{name}” is no longer on your Nextcloud.")]
+    PlaylistGone { name: String },
+    #[error("This name can’t be used. Leave out < > : \" / \\ | ? * and dots at the start or end.")]
+    InvalidPlaylistName,
+    #[error("There are no songs in that file. Choose a playlist that ends in .m3u or .m3u8.")]
+    NoSongsInFile,
+    #[error("A song is no longer in your library. Scan again and retry.")]
+    SongGone,
     #[error("Nextcloud answered with an error ({status}). Try again in a moment.")]
     Server { status: u16 },
     #[error("Nextcloud sent an answer this app doesn’t understand. Try again in a moment.")]

@@ -7,11 +7,13 @@ use tokio::{
 };
 
 use crate::{
-    Error, LibraryContent, Result, ScanProgress, ScanSummary, albums,
+    Error, LibraryContent, Playlist, PlaylistEntry, Result, ScanProgress, ScanSummary, albums,
     covers::Covers,
     database::Database,
     file_cache::FileCache,
     nextcloud::{Account, EntryKind, HttpClient, NextcloudClient, PendingSignIn, find_server},
+    playlist_sync::{PlaylistSync, SyncReport},
+    playlists::Playlists,
     scanner::Scanner,
     settings::{Settings, SettingsFile},
     songs::Songs,
@@ -54,7 +56,8 @@ pub struct MusicService {
     sign_in: Mutex<Option<StartedSignIn>>,
     cancel_sign_in: watch::Sender<()>,
     running_scan: Mutex<()>,
-    stop_scan: watch::Sender<()>,
+    running_sync: Mutex<()>,
+    stop_reading: watch::Sender<()>,
 }
 
 struct StartedSignIn {
@@ -86,7 +89,8 @@ impl MusicService {
             sign_in: Mutex::new(None),
             cancel_sign_in: watch::Sender::new(()),
             running_scan: Mutex::new(()),
-            stop_scan: watch::Sender::new(()),
+            running_sync: Mutex::new(()),
+            stop_reading: watch::Sender::new(()),
         })
     }
 
@@ -181,15 +185,16 @@ impl MusicService {
     }
 
     /// Forgets the account on this device. The app password is also revoked if Nextcloud answers;
-    /// being offline must not keep anyone signed in.
+    /// being offline must not keep anyone signed in. Playlist changes that were not uploaded are lost.
     pub async fn sign_out(&self) -> Result<()> {
-        let _no_scan_running = self.stop_scan().await;
+        let _nothing_is_read = self.stop_reading().await;
         if let Some(settings) = self.settings.load()? {
             let name = keychain_name(&settings.server, &settings.login_name);
             self.with_keychain(move |keychain| keychain.delete(&name)).await?;
         }
         self.settings.delete()?;
-        self.database.clear()?;
+        self.database.clear_library()?;
+        self.database.clear_playlists()?;
         self.songs.stop_preparing();
         self.song_cache.clear()?;
         self.cover_cache.clear()?;
@@ -213,10 +218,10 @@ impl MusicService {
     }
 
     pub async fn choose_folder(&self, path: &str) -> Result<()> {
-        let _no_scan_running = self.stop_scan().await;
+        let _nothing_is_read = self.stop_reading().await;
         let mut settings = self.settings.load()?.ok_or(Error::SignedOut)?;
         if settings.music_folder.as_deref() != Some(path) {
-            self.database.clear()?;
+            self.database.clear_library()?;
             settings.music_folder = Some(path.to_owned());
             self.settings.save(&settings)?;
         }
@@ -234,7 +239,7 @@ impl MusicService {
 
     pub async fn scan(&self, on_progress: impl Fn(ScanProgress)) -> Result<ScanSummary> {
         let _only_one_scan = self.running_scan.lock().await;
-        let mut stopped = self.stop_scan.subscribe();
+        let mut stopped = self.stop_reading.subscribe();
         let settings = self.settings.load()?.ok_or(Error::SignedOut)?;
         let folder = settings.music_folder.ok_or(Error::NoMusicFolder)?;
         let client = self.client().await?;
@@ -245,10 +250,67 @@ impl MusicService {
         }
     }
 
-    /// No scan can start again until the returned guard is dropped.
-    async fn stop_scan(&self) -> MutexGuard<'_, ()> {
-        self.stop_scan.send_replace(());
-        self.running_scan.lock().await
+    /// Songs that are not in the library are marked as missing.
+    pub fn playlists(&self) -> Result<Vec<Playlist>> {
+        self.local_playlists().all()
+    }
+
+    /// Like all changes to the entries, this takes effect on this device at once. The next
+    /// [`Self::sync_playlists`] brings it to Nextcloud.
+    pub fn create_playlist(&self, name: &str, songs: &[i64]) -> Result<Playlist> {
+        self.local_playlists().create(name, songs)
+    }
+
+    pub fn add_to_playlist(&self, file: &str, songs: &[i64]) -> Result<Playlist> {
+        self.local_playlists().add(file, songs)
+    }
+
+    /// Replaces the entries, unless they are no longer the given version.
+    pub fn save_playlist(
+        &self,
+        file: &str,
+        version: &str,
+        entries: &[PlaylistEntry],
+    ) -> Result<Playlist> {
+        self.local_playlists().save(file, version, entries)
+    }
+
+    pub fn import_playlist(&self, file_name: &str, content: &[u8]) -> Result<Playlist> {
+        self.local_playlists().import(file_name, content)
+    }
+
+    /// Uploads the changes from this device and downloads those from elsewhere.
+    pub async fn sync_playlists(&self) -> Result<SyncReport> {
+        let _only_one_sync = self.running_sync.lock().await;
+        let mut stopped = self.stop_reading.subscribe();
+        let client = self.client().await?;
+        let sync = PlaylistSync::new(&client, &self.database);
+        tokio::select! {
+            report = sync.run() => report,
+            _ = stopped.changed() => Err(Error::ScanStopped),
+        }
+    }
+
+    /// Changes the file on Nextcloud right away, unless it was never uploaded.
+    pub async fn rename_playlist(&self, file: &str, name: &str) -> Result<Playlist> {
+        let _no_sync = self.running_sync.lock().await;
+        PlaylistSync::new(&self.client().await?, &self.database).rename(file, name).await
+    }
+
+    /// Deletes the file on Nextcloud right away, because this cannot be undone.
+    pub async fn delete_playlist(&self, file: &str, version: &str) -> Result<()> {
+        let _no_sync = self.running_sync.lock().await;
+        PlaylistSync::new(&self.client().await?, &self.database).delete(file, version).await
+    }
+
+    fn local_playlists(&self) -> Playlists<'_> {
+        Playlists::new(&self.database)
+    }
+
+    /// Nothing is read from Nextcloud again until the returned guards are dropped.
+    async fn stop_reading(&self) -> (MutexGuard<'_, ()>, MutexGuard<'_, ()>) {
+        self.stop_reading.send_replace(());
+        (self.running_scan.lock().await, self.running_sync.lock().await)
     }
 
     /// Keychains may show a password prompt, which must not hold up anything else.
