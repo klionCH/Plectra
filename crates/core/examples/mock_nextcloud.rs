@@ -1,5 +1,5 @@
 //! Serves a local folder like a Nextcloud, for trying the app without a real one:
-//! `cargo run -p musicplayer-core --example mock_nextcloud -- <folder>`
+//! `cargo run -p plectra-core --example mock_nextcloud -- <folder>`
 
 #[path = "../tests/support/mod.rs"]
 mod support;

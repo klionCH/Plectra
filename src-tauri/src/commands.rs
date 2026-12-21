@@ -1,4 +1,4 @@
-use musicplayer_core::{
+use plectra_core::{
     LibraryContent, LibraryState, Playlist, PlaylistEntry, Result, ScanProgress, ScanSummary,
     SignInPage, SyncReport,
 };

@@ -7,7 +7,7 @@ pub use desktop::{plugin, start, stop};
 
 #[cfg(not(target_os = "android"))]
 mod desktop {
-    use musicplayer_core::Result;
+    use plectra_core::Result;
     use tauri::{
         AppHandle, Wry,
         plugin::{Builder, TauriPlugin},
@@ -29,7 +29,7 @@ mod desktop {
 /// Calls `PlaybackPlugin.kt`.
 #[cfg(target_os = "android")]
 mod android {
-    use musicplayer_core::{Error, Result};
+    use plectra_core::{Error, Result};
     use serde::Deserialize;
     use tauri::{
         AppHandle, Manager, Wry,
@@ -44,7 +44,7 @@ mod android {
     pub fn plugin() -> TauriPlugin<Wry> {
         Builder::new("playback")
             .setup(|app, api| {
-                let plugin = api.register_android_plugin("app.musicplayer", "PlaybackPlugin")?;
+                let plugin = api.register_android_plugin("app.plectra", "PlaybackPlugin")?;
                 app.manage(Playback(plugin));
                 Ok(())
             })

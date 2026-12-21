@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Music Player",
+  "productName": "Plectra",
   "version": "../package.json",
-  "identifier": "app.musicplayer",
+  "identifier": "app.plectra",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [
-      { "title": "Music Player", "width": 960, "height": 720, "minWidth": 360, "minHeight": 560 }
+      { "title": "Plectra", "width": 960, "height": 720, "minWidth": 360, "minHeight": 560 }
     ],
     "security": {
       "csp": {

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use musicplayer_core::{Error, MusicService, Result};
+use plectra_core::{Error, MusicService, Result};
 use tauri::{AppHandle, Manager};
 use tokio::sync::OnceCell;
 

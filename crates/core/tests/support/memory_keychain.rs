@@ -1,6 +1,6 @@
 use std::{collections::HashMap, sync::Mutex};
 
-use musicplayer_core::{CredentialStore, Result};
+use plectra_core::{CredentialStore, Result};
 
 #[derive(Default)]
 pub struct MemoryKeychain {

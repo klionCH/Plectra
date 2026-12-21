@@ -30,10 +30,10 @@ val certificateCheckVersion = file("../../../../Cargo.lock").readText()
 
 android {
     compileSdk = 37
-    namespace = "app.musicplayer"
+    namespace = "app.plectra"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "app.musicplayer"
+        applicationId = "app.plectra"
         minSdk = 24
         // From 37 on, reaching a Nextcloud on the home network needs another permission.
         targetSdk = 36

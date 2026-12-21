@@ -2462,49 +2462,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "musicplayer"
-version = "0.1.0"
-dependencies = [
- "jni 0.22.5",
- "keyring",
- "musicplayer-core",
- "ndk-context",
- "rustls-platform-verifier",
- "serde",
- "tauri",
- "tauri-build",
- "tauri-plugin-opener",
- "tokio",
-]
-
-[[package]]
-name = "musicplayer-core"
-version = "0.1.0"
-dependencies = [
- "axum",
- "futures-util",
- "getrandom 0.4.4",
- "image",
- "lofty",
- "percent-encoding",
- "rcgen",
- "reqwest",
- "roxmltree",
- "rusqlite",
- "rustls",
- "rustls-platform-verifier",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-rustls",
- "tower-http 0.7.1",
- "url",
-]
-
-[[package]]
 name = "ndk"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3065,6 +3022,49 @@ name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
+
+[[package]]
+name = "plectra"
+version = "0.1.0"
+dependencies = [
+ "jni 0.22.5",
+ "keyring",
+ "ndk-context",
+ "plectra-core",
+ "rustls-platform-verifier",
+ "serde",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-opener",
+ "tokio",
+]
+
+[[package]]
+name = "plectra-core"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "futures-util",
+ "getrandom 0.4.4",
+ "image",
+ "lofty",
+ "percent-encoding",
+ "rcgen",
+ "reqwest",
+ "roxmltree",
+ "rusqlite",
+ "rustls",
+ "rustls-platform-verifier",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-rustls",
+ "tower-http 0.7.1",
+ "url",
+]
 
 [[package]]
 name = "plist"

@@ -2,9 +2,7 @@ mod support;
 
 use std::sync::Arc;
 
-use musicplayer_core::{
-    Error, MusicService, Playlist, PlaylistConflict, PlaylistEntry, SyncReport,
-};
+use plectra_core::{Error, MusicService, Playlist, PlaylistConflict, PlaylistEntry, SyncReport};
 use support::{MemoryKeychain, MockNextcloud, flac};
 use tempfile::TempDir;
 

@@ -8,13 +8,13 @@ pub use desktop::{SystemKeychain, plugin};
 #[cfg(not(target_os = "android"))]
 mod desktop {
     use keyring::Entry;
-    use musicplayer_core::{CredentialStore, Error, Result};
+    use plectra_core::{CredentialStore, Error, Result};
     use tauri::{
         AppHandle, Wry,
         plugin::{Builder, TauriPlugin},
     };
 
-    const SERVICE: &str = "Music Player";
+    const SERVICE: &str = "Plectra";
 
     pub struct SystemKeychain;
 
@@ -62,7 +62,7 @@ mod desktop {
 /// Calls `KeychainPlugin.kt`, which uses the Android Keystore.
 #[cfg(target_os = "android")]
 mod android {
-    use musicplayer_core::{CredentialStore, Error, Result};
+    use plectra_core::{CredentialStore, Error, Result};
     use serde::{Deserialize, Serialize};
     use tauri::{
         AppHandle, Manager, Wry,
@@ -96,7 +96,7 @@ mod android {
     pub fn plugin() -> TauriPlugin<Wry> {
         Builder::new("keychain")
             .setup(|app, api| {
-                let plugin = api.register_android_plugin("app.musicplayer", "KeychainPlugin")?;
+                let plugin = api.register_android_plugin("app.plectra", "KeychainPlugin")?;
                 app.manage(SystemKeychain { plugin });
                 Ok(())
             })

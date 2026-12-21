@@ -1,18 +1,18 @@
 [package]
-name = "musicplayer"
+name = "plectra"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
 [lib]
-name = "musicplayer_lib"
+name = "plectra_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-musicplayer-core = { path = "../crates/core" }
+plectra-core = { path = "../crates/core" }
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 tokio = { version = "1", features = ["sync"] }
