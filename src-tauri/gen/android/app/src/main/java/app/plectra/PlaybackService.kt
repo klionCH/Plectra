@@ -1,4 +1,4 @@
-package app.musicplayer
+package app.plectra
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -26,10 +26,10 @@ class PlaybackService : Service() {
     super.onCreate()
     isRunning = true
     val power = getSystemService(PowerManager::class.java)
-    wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "musicplayer:playback")
+    wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "plectra:playback")
     val wifi = applicationContext.getSystemService(WifiManager::class.java)
     @Suppress("DEPRECATION") // The replacement only works while the screen is on.
-    wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "musicplayer:playback")
+    wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "plectra:playback")
     wakeLock.acquire()
     wifiLock.acquire()
   }

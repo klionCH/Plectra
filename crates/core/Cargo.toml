@@ -1,5 +1,5 @@
 [package]
-name = "musicplayer-core"
+name = "plectra-core"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

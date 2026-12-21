@@ -9,7 +9,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// Limits the wait for the next piece of data, so long songs are not cut off.
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
 /// Shown by Nextcloud in the list of connected devices.
-const DEVICE_NAME: &str = "Music Player";
+const DEVICE_NAME: &str = "Plectra";
 
 /// Sends requests and turns every failure into an error the user can act on.
 #[derive(Clone)]

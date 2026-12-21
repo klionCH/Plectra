@@ -1,4 +1,4 @@
-package app.musicplayer
+package app.plectra
 
 import android.app.Activity
 import android.content.Intent

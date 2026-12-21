@@ -2,7 +2,7 @@ mod support;
 
 use std::{io::Cursor, sync::Arc, time::Duration};
 
-use musicplayer_core::{Error, LibraryState, MusicService, ScanSummary, Song};
+use plectra_core::{Error, LibraryState, MusicService, ScanSummary, Song};
 use support::{MemoryKeychain, MockNextcloud, flac, flac_with_cover};
 use tempfile::TempDir;
 

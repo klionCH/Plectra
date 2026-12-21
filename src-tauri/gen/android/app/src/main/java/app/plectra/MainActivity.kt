@@ -1,4 +1,4 @@
-package app.musicplayer
+package app.plectra
 
 import android.graphics.Color
 import android.os.Bundle
