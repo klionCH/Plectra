@@ -4,7 +4,7 @@ pkgrel=1
 pkgdesc="Music player for the songs in your own Nextcloud"
 arch=('x86_64')
 url="https://github.com/klionCH/Plectra"
-license=('LicenseRef-none')
+license=('MIT')
 depends=('webkit2gtk-4.1' 'gtk3' 'gst-plugins-base' 'gst-plugins-good' 'gst-libav')
 optdepends=('org.freedesktop.secrets: remember the sign-in')
 makedepends=('git' 'cargo' 'npm')
@@ -29,6 +29,7 @@ build() {
 
 package() {
   install -Dm755 target/release/plectra -t "$pkgdir/usr/bin"
+  install -Dm644 Plectra/LICENSE -t "$pkgdir/usr/share/licenses/plectra"
   install -Dm644 plectra.desktop -t "$pkgdir/usr/share/applications"
   install -Dm644 Plectra/src-tauri/icons/icon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/plectra.png"
 }
