@@ -17,6 +17,7 @@
   import { Library } from "../lib/library.svelte";
   import type { Player } from "../lib/player.svelte";
   import { songCount } from "../lib/playlist-entries";
+  import { overlayClosed } from "../lib/overlay";
   import { Playlists } from "../lib/playlists.svelte";
   import { Router } from "../lib/router.svelte";
   import { PLAYLISTS_LINK, playlistLink, searchLink } from "../lib/routes";
@@ -141,9 +142,10 @@
     message = { text: `Added to “${playlist.name}”` };
   }
 
-  function showCreated(playlist: Playlist, songs: number[]) {
+  async function showCreated(playlist: Playlist, songs: number[]) {
     if (songs.length > 0) return showAdded(playlist);
     task = null;
+    await overlayClosed();
     location.hash = playlistLink(playlist.file);
   }
 
@@ -322,25 +324,25 @@
 {/if}
 
 {#if task}
-  {#key task.kind}
-    <PlaylistSheet
-      {task}
-      {playlists}
-      onTask={(next) => (task = next)}
-      onClose={() => (task = null)}
-      onCreated={showCreated}
-      onAdded={showAdded}
-      {onSignOut}
-      onRenamed={(playlist) => {
-        task = null;
-        router.replace(playlistLink(playlist.file));
-      }}
-      onDeleted={() => {
-        task = null;
-        history.back();
-      }}
-    />
-  {/key}
+  <PlaylistSheet
+    {task}
+    {playlists}
+    onTask={(next) => (task = next)}
+    onClose={() => (task = null)}
+    onCreated={showCreated}
+    onAdded={showAdded}
+    {onSignOut}
+    onRenamed={async (playlist) => {
+      task = null;
+      await overlayClosed();
+      router.replace(playlistLink(playlist.file));
+    }}
+    onDeleted={async () => {
+      task = null;
+      await overlayClosed();
+      history.back();
+    }}
+  />
 {/if}
 
 {#if isPlayerOpen}

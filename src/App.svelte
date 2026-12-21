@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import * as api from "./lib/api";
   import type { LibraryState } from "./lib/api";
+  import { followPlayback } from "./lib/background-playback";
   import { messageFor } from "./lib/errors";
   import { Player } from "./lib/player.svelte";
   import ChooseFolder from "./screens/ChooseFolder.svelte";
@@ -15,6 +16,7 @@
   let problem = $state("");
 
   onMount(load);
+  $effect(() => followPlayback(player.isPlaying));
 
   async function load() {
     problem = "";

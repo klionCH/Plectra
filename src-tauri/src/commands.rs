@@ -4,7 +4,7 @@ use musicplayer_core::{
 };
 use tauri::{AppHandle, State, ipc::Channel};
 
-use crate::app_service::AppService;
+use crate::{app_service::AppService, playback};
 
 #[tauri::command]
 pub async fn library_state(app: AppHandle, service: State<'_, AppService>) -> Result<LibraryState> {
@@ -147,4 +147,14 @@ pub async fn import_playlist(
     content: Vec<u8>,
 ) -> Result<Playlist> {
     service.get(&app).await?.import_playlist(&file_name, &content)
+}
+
+#[tauri::command]
+pub async fn start_background_playback(app: AppHandle) -> Result<()> {
+    playback::start(&app)
+}
+
+#[tauri::command]
+pub async fn stop_background_playback(app: AppHandle) -> Result<()> {
+    playback::stop(&app)
 }

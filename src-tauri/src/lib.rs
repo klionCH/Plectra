@@ -1,12 +1,22 @@
+#[cfg(target_os = "android")]
+mod android;
 mod app_service;
 mod commands;
 mod keychain;
+mod playback;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(keychain::plugin())
+        .plugin(playback::plugin())
         .manage(app_service::AppService::default())
+        .setup(|_app| {
+            #[cfg(target_os = "android")]
+            android::connect_certificate_checks()?;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::library_state,
             commands::start_sign_in,
@@ -18,6 +28,8 @@ pub fn run() {
             commands::library,
             commands::prepare_song,
             commands::scan,
+            commands::start_background_playback,
+            commands::stop_background_playback,
             commands::playlists,
             commands::sync_playlists,
             commands::create_playlist,

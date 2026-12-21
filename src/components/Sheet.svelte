@@ -1,12 +1,16 @@
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
+  import { closeOnBack } from "../lib/overlay";
 
   type Props = { title: string; problem: string; onClose: () => void; children: Snippet };
   let { title, problem, onClose, children }: Props = $props();
 
   let dialog: HTMLDialogElement;
 
-  onMount(() => dialog.showModal());
+  onMount(() => {
+    dialog.showModal();
+    return closeOnBack(() => dialog.close());
+  });
 
   function closeFromOutside(event: MouseEvent) {
     if (event.target === dialog) dialog.close();
