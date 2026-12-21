@@ -12,8 +12,9 @@
     playingId: number | undefined;
     onPlay: (position: number) => void;
     onPlayNext: (song: Song) => void;
+    onAdd: (songs: Song[]) => void;
   };
-  let { album, songs, streamUrl, playingId, onPlay, onPlayNext }: Props = $props();
+  let { album, songs, streamUrl, playingId, onPlay, onPlayNext, onAdd }: Props = $props();
 </script>
 
 <header class="album-header">
@@ -24,4 +25,11 @@
     <button type="button" class="button button--primary" onclick={() => onPlay(0)}>Play</button>
   </div>
 </header>
-<SongList {songs} {playingId} {onPlay} {onPlayNext} leading={(song) => String(song.track ?? "")} />
+<SongList
+  {songs}
+  {playingId}
+  {onPlay}
+  {onPlayNext}
+  {onAdd}
+  leading={(song) => String(song.track ?? "")}
+/>

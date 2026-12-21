@@ -15,8 +15,10 @@
     onSearch: (query: string) => void;
     onPlay: (songs: Song[], position: number) => void;
     onPlayNext: (song: Song) => void;
+    onAdd: (songs: Song[]) => void;
   };
-  let { library, query, streamUrl, playingId, onSearch, onPlay, onPlayNext }: Props = $props();
+  let { library, query, streamUrl, playingId, onSearch, onPlay, onPlayNext, onAdd }: Props =
+    $props();
 
   let field: HTMLInputElement;
 
@@ -47,7 +49,7 @@
 </div>
 
 {#if query.trim() !== "" && isEmpty}
-  <p class="search__empty" role="status">Nothing found for “{query.trim()}”</p>
+  <p class="library__note" role="status">Nothing found for “{query.trim()}”</p>
 {/if}
 {#if results.artists.length > 0}
   <h2 class="search__heading">Artists</h2>
@@ -63,6 +65,7 @@
     songs={results.songs}
     {playingId}
     {onPlayNext}
+    {onAdd}
     onPlay={(position) => onPlay(results.songs, position)}
   />
 {/if}

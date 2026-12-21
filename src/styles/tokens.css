@@ -17,6 +17,7 @@
   --radius-card: 0; --radius-pill: 0; --rule-hair: 1px; --shadow-card: none;
   --tracking-display: -0.02em; --display-weight: 500; --stretch-display: 112.5%; --stretch-body: 87.5%;
   --target: 48px; --icon: 24px; --column-narrow: 416px; --column-list: 1120px; --mini-player: 80px;
+  --color-scrim: color-mix(in oklab, var(--color-paper) 70%, transparent);
   --glass-tint: color-mix(in oklab, var(--color-paper-2) 94%, transparent); --glass-blur: 16px; --glass-border: color-mix(in oklab, var(--color-ink) 16%, transparent);
 }
 /* Glass turns solid when the user prefers it or the system cannot blur. */

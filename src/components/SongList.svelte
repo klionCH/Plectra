@@ -2,7 +2,8 @@
   import type { Song } from "../lib/api";
   import { artistName } from "../lib/artists";
   import { formatTime } from "../lib/time";
-  import PlayNextButton from "./PlayNextButton.svelte";
+  import Icon from "./Icon.svelte";
+  import SongMenu from "./SongMenu.svelte";
 
   type Props = {
     songs: Song[];
@@ -11,8 +12,11 @@
     leading?: (song: Song) => string;
     onPlay: (position: number) => void;
     onPlayNext: (song: Song) => void;
+    onAdd: (songs: Song[]) => void;
   };
-  let { songs, playingId, leading, onPlay, onPlayNext }: Props = $props();
+  let { songs, playingId, leading, onPlay, onPlayNext, onAdd }: Props = $props();
+
+  let menu: SongMenu;
 </script>
 
 <ul class="rows">
@@ -31,7 +35,22 @@
         <span class="song__artist">{artistName(song)}</span>
         <span class="song__time">{song.seconds === null ? "" : formatTime(song.seconds)}</span>
       </button>
-      <PlayNextButton title={song.title} onPlayNext={() => onPlayNext(song)} />
+      <button
+        type="button"
+        class="icon-button song-entry__more"
+        aria-label={`More for ${song.title}`}
+        aria-haspopup="true"
+        onclick={(event) => menu.open(song, event.currentTarget)}
+      >
+        <Icon name="more" />
+      </button>
     </li>
   {/each}
 </ul>
+<SongMenu
+  bind:this={menu}
+  actions={[
+    { label: "Play next", run: onPlayNext },
+    { label: "Add to playlist", run: (song) => onAdd([song]) },
+  ]}
+/>

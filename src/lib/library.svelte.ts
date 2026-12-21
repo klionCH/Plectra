@@ -9,6 +9,7 @@ export class Library {
   albums = $state.raw<Album[]>([]);
   songs = $state.raw<Song[]>([]);
   readonly #albumsById = $derived(new Map(this.albums.map((album) => [album.id, album])));
+  readonly #songsById = $derived(new Map(this.songs.map((song) => [song.id, song])));
   isLoaded = $state(false);
   isScanning = $state(false);
   progress = $state.raw<ScanProgress | null>(null);
@@ -17,6 +18,10 @@ export class Library {
 
   album(id: number): Album | undefined {
     return this.#albumsById.get(id);
+  }
+
+  song(id: number): Song | undefined {
+    return this.#songsById.get(id);
   }
 
   songsOf(album: number): Song[] {
