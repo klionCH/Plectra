@@ -1,0 +1,160 @@
+use plectra_core::{
+    LibraryContent, LibraryState, Playlist, PlaylistEntry, Result, ScanProgress, ScanSummary,
+    SignInPage, SyncReport,
+};
+use tauri::{AppHandle, State, ipc::Channel};
+
+use crate::{app_service::AppService, playback};
+
+#[tauri::command]
+pub async fn library_state(app: AppHandle, service: State<'_, AppService>) -> Result<LibraryState> {
+    service.get(&app).await?.state().await
+}
+
+#[tauri::command]
+pub async fn start_sign_in(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    address: String,
+    approved_certificate: Option<String>,
+) -> Result<SignInPage> {
+    service.get(&app).await?.start_sign_in(&address, approved_certificate).await
+}
+
+#[tauri::command]
+pub async fn finish_sign_in(app: AppHandle, service: State<'_, AppService>) -> Result<()> {
+    service.get(&app).await?.finish_sign_in().await
+}
+
+#[tauri::command]
+pub async fn cancel_sign_in(app: AppHandle, service: State<'_, AppService>) -> Result<()> {
+    service.get(&app).await?.cancel_sign_in().await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn sign_out(app: AppHandle, service: State<'_, AppService>) -> Result<()> {
+    service.get(&app).await?.sign_out().await
+}
+
+#[tauri::command]
+pub async fn list_folders(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    path: String,
+) -> Result<Vec<String>> {
+    service.get(&app).await?.list_folders(&path).await
+}
+
+#[tauri::command]
+pub async fn choose_folder(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    path: String,
+) -> Result<()> {
+    service.get(&app).await?.choose_folder(&path).await
+}
+
+#[tauri::command]
+pub async fn library(app: AppHandle, service: State<'_, AppService>) -> Result<LibraryContent> {
+    service.get(&app).await?.library()
+}
+
+#[tauri::command]
+pub async fn prepare_song(app: AppHandle, service: State<'_, AppService>, song: i64) -> Result<()> {
+    service.get(&app).await?.prepare_song(song).await
+}
+
+#[tauri::command]
+pub async fn scan(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    on_progress: Channel<ScanProgress>,
+) -> Result<ScanSummary> {
+    let report = |progress| {
+        // Sending fails only when the window is already closed; then nobody is watching.
+        let _ = on_progress.send(progress);
+    };
+    service.get(&app).await?.scan(report).await
+}
+
+#[tauri::command]
+pub async fn playlists(app: AppHandle, service: State<'_, AppService>) -> Result<Vec<Playlist>> {
+    service.get(&app).await?.playlists()
+}
+
+#[tauri::command]
+pub async fn sync_playlists(app: AppHandle, service: State<'_, AppService>) -> Result<SyncReport> {
+    service.get(&app).await?.sync_playlists().await
+}
+
+#[tauri::command]
+pub async fn create_playlist(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    name: String,
+    songs: Vec<i64>,
+) -> Result<Playlist> {
+    service.get(&app).await?.create_playlist(&name, &songs)
+}
+
+#[tauri::command]
+pub async fn add_to_playlist(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    file: String,
+    songs: Vec<i64>,
+) -> Result<Playlist> {
+    service.get(&app).await?.add_to_playlist(&file, &songs)
+}
+
+#[tauri::command]
+pub async fn save_playlist(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    file: String,
+    version: String,
+    entries: Vec<PlaylistEntry>,
+) -> Result<Playlist> {
+    service.get(&app).await?.save_playlist(&file, &version, &entries)
+}
+
+#[tauri::command]
+pub async fn rename_playlist(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    file: String,
+    name: String,
+) -> Result<Playlist> {
+    service.get(&app).await?.rename_playlist(&file, &name).await
+}
+
+#[tauri::command]
+pub async fn delete_playlist(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    file: String,
+    version: String,
+) -> Result<()> {
+    service.get(&app).await?.delete_playlist(&file, &version).await
+}
+
+#[tauri::command]
+pub async fn import_playlist(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    file_name: String,
+    content: Vec<u8>,
+) -> Result<Playlist> {
+    service.get(&app).await?.import_playlist(&file_name, &content)
+}
+
+#[tauri::command]
+pub async fn start_background_playback(app: AppHandle) -> Result<()> {
+    playback::start(&app)
+}
+
+#[tauri::command]
+pub async fn stop_background_playback(app: AppHandle) -> Result<()> {
+    playback::stop(&app)
+}

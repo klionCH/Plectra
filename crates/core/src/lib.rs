@@ -1,0 +1,27 @@
+//! Everything the music player does that is independent of the platform it runs on.
+
+mod albums;
+mod covers;
+mod database;
+mod error;
+mod file_cache;
+mod m3u;
+mod nextcloud;
+mod playlist_sync;
+mod playlists;
+mod scanner;
+mod service;
+mod settings;
+mod song;
+mod song_paths;
+mod songs;
+mod stream;
+mod tags;
+
+pub use error::{Error, ErrorKind, Result};
+pub use m3u::PlaylistEntry;
+pub use playlist_sync::{PlaylistConflict, SyncReport};
+pub use playlists::{Playlist, PlaylistItem};
+pub use scanner::{ScanProgress, ScanSummary};
+pub use service::{CredentialStore, LibraryState, MusicService, SignInPage};
+pub use song::{Album, LibraryContent, Song};
