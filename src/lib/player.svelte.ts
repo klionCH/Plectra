@@ -9,7 +9,10 @@ const RESTART_AFTER_SECONDS = 3;
 /** By then the current song has loaded, and quickly skipped songs are not worth a download. */
 const PREPARE_NEXT_AFTER_SECONDS = 5;
 const PLAYBACK_FAILED = "This song can’t be played. Check your connection or choose another song.";
-const NOTHING: Queue<Song> = { items: [], position: 0 };
+const NOTHING: Queue<Song> = queues.EMPTY;
+
+export type Repeat = "off" | "all" | "one";
+const AFTER_REPEAT: Record<Repeat, Repeat> = { off: "all", all: "one", one: "off" };
 
 /** Plays a queue of songs. It knows nothing about scans, so they cannot interrupt it. */
 export class Player {
@@ -21,13 +24,19 @@ export class Player {
   #duration = $state(0);
   #queue = $state.raw(NOTHING);
   #streamUrl = "";
-  #isNextPrepared = false;
+  #preparedKey: number | null = null;
   #isWaitingForData = false;
   #frame = 0;
   readonly #audio: HTMLAudioElement;
 
-  readonly song = $derived(queues.current(this.#queue));
-  readonly hasNext = $derived(queues.hasNext(this.#queue));
+  repeat = $state<Repeat>("off");
+  isShuffled = $state(false);
+
+  readonly song = $derived(queues.current(this.#queue)?.item);
+  readonly upcoming = $derived(queues.upcoming(this.#queue));
+  readonly hasNext = $derived(
+    queues.hasNext(this.#queue) || (this.repeat === "all" && this.song !== undefined),
+  );
   readonly duration = $derived(this.#duration || this.song?.seconds || 0);
 
   constructor(audio: HTMLAudioElement) {
@@ -43,7 +52,7 @@ export class Player {
     audio.addEventListener("playing", () => (this.#isWaitingForData = false));
     audio.addEventListener("timeupdate", () => this.#prepareNext());
     audio.addEventListener("durationchange", () => (this.#duration = knownLength(audio.duration)));
-    audio.addEventListener("ended", () => this.next());
+    audio.addEventListener("ended", () => this.#continue());
     audio.addEventListener("error", () => this.#fail());
   }
 
@@ -60,7 +69,8 @@ export class Player {
 
   playFrom(songs: readonly Song[], position: number, streamUrl: string) {
     this.#streamUrl = streamUrl;
-    this.#start({ items: songs, position });
+    const queue = queues.createQueue(songs, position);
+    this.#start(this.isShuffled ? queues.shuffle(queue, Math.random) : queue);
   }
 
   toggle() {
@@ -70,12 +80,44 @@ export class Player {
   }
 
   next() {
-    if (this.hasNext) this.#start(queues.next(this.#queue));
+    if (this.hasNext) this.#start(this.#following());
   }
 
   previous() {
     if (this.elapsed > RESTART_AFTER_SECONDS) this.seek(0);
     else this.#start(queues.previous(this.#queue));
+  }
+
+  /** Plays an upcoming song at once. The songs in between count as played. */
+  jumpTo(key: number) {
+    this.#start(queues.jumpTo(this.#queue, key));
+  }
+
+  playNext(song: Song, streamUrl: string) {
+    const isIdle = !this.song;
+    this.#streamUrl = streamUrl;
+    this.#queue = queues.playNext(this.#queue, song);
+    if (isIdle) this.#start(this.#queue);
+  }
+
+  /** `place` counts from the song that plays next, which is 0. */
+  move(key: number, place: number) {
+    this.#queue = queues.move(this.#queue, key, place);
+  }
+
+  remove(key: number) {
+    this.#queue = queues.remove(this.#queue, key);
+  }
+
+  toggleShuffle() {
+    this.isShuffled = !this.isShuffled;
+    this.#queue = this.isShuffled
+      ? queues.shuffle(this.#queue, Math.random)
+      : queues.unshuffle(this.#queue);
+  }
+
+  cycleRepeat() {
+    this.repeat = AFTER_REPEAT[this.repeat];
   }
 
   seek(seconds: number) {
@@ -91,8 +133,18 @@ export class Player {
     this.#audio.load();
   }
 
+  #following(): Queue<Song> {
+    return queues.hasNext(this.#queue) ? queues.next(this.#queue) : queues.first(this.#queue);
+  }
+
+  #continue() {
+    if (this.repeat === "one") this.#start(this.#queue);
+    else this.next();
+  }
+
   #start(queue: Queue<Song>) {
     this.#queue = queue;
+    this.#preparedKey = null;
     this.#reset();
     if (!this.song) return;
     this.#audio.src = songUrl(this.#streamUrl, this.song.id);
@@ -116,17 +168,15 @@ export class Player {
   }
 
   #prepareNext() {
-    const position = this.#audio.currentTime;
-    if (this.#isNextPrepared || position < PREPARE_NEXT_AFTER_SECONDS) return;
-    this.#isNextPrepared = true;
-    const upcoming = queues.current(queues.next(this.#queue));
-    if (!this.hasNext || !upcoming) return;
+    if (!this.hasNext || this.#audio.currentTime < PREPARE_NEXT_AFTER_SECONDS) return;
+    const following = queues.current(this.#following());
+    if (!following || following.key === this.#preparedKey) return;
+    this.#preparedKey = following.key;
     // Without the prepared song, the next one just takes a moment longer to start.
-    prepareSong(upcoming.id).catch((error) => console.warn("Next song not prepared", error));
+    prepareSong(following.item.id).catch((error) => console.warn("Next song not prepared", error));
   }
 
   #reset() {
-    this.#isNextPrepared = false;
     this.elapsed = 0;
     this.#duration = 0;
     this.error = "";

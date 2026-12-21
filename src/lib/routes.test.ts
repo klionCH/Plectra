@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { albumLink, artistLink, parseRoute } from "./routes.ts";
+import { albumLink, artistLink, parseRoute, searchLink } from "./routes.ts";
 
 test("an empty address shows the albums", () => {
   assert.deepEqual(parseRoute(""), { page: "albums" });
@@ -13,4 +13,13 @@ test("an album link leads to the album", () => {
 test("unusual artist names survive the address", () => {
   const name = "AC/DC & Söhne #1 100% 🎵";
   assert.deepEqual(parseRoute(artistLink(name)), { page: "artist", name });
+});
+
+test("a search survives the address", () => {
+  const query = "100% / größe #1";
+  assert.deepEqual(parseRoute(searchLink(query)), { page: "search", query });
+});
+
+test("an empty search is a search", () => {
+  assert.deepEqual(parseRoute(searchLink("")), { page: "search", query: "" });
 });
