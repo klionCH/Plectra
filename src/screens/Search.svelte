@@ -3,7 +3,7 @@
   import AlbumGrid from "../components/AlbumGrid.svelte";
   import ArtistList from "../components/ArtistList.svelte";
   import SongList from "../components/SongList.svelte";
-  import type { Song } from "../lib/api";
+  import type { Album, Song } from "../lib/api";
   import type { Library } from "../lib/library.svelte";
   import { buildIndex, search } from "../lib/search";
 
@@ -14,11 +14,21 @@
     playingId: number | undefined;
     onSearch: (query: string) => void;
     onPlay: (songs: Song[], position: number) => void;
+    onPlayAlbum: (album: Album) => void;
     onPlayNext: (song: Song) => void;
     onAdd: (songs: Song[]) => void;
   };
-  let { library, query, streamUrl, playingId, onSearch, onPlay, onPlayNext, onAdd }: Props =
-    $props();
+  let {
+    library,
+    query,
+    streamUrl,
+    playingId,
+    onSearch,
+    onPlay,
+    onPlayAlbum,
+    onPlayNext,
+    onAdd,
+  }: Props = $props();
 
   let field: HTMLInputElement;
 
@@ -57,7 +67,7 @@
 {/if}
 {#if results.albums.length > 0}
   <h2 class="search__heading">Albums</h2>
-  <AlbumGrid albums={results.albums} {streamUrl} />
+  <AlbumGrid albums={results.albums} {streamUrl} onPlay={onPlayAlbum} />
 {/if}
 {#if results.songs.length > 0}
   <h2 class="search__heading">Songs</h2>
