@@ -1,0 +1,206 @@
+use std::{
+    collections::{HashMap, HashSet},
+    path::Path,
+    sync::{Mutex, MutexGuard},
+};
+
+use rusqlite::{Connection, OptionalExtension, Row, params};
+
+use crate::{Result, albums::StoredSong, tags::Tags};
+
+/// Raise this whenever the tables change. The library is then rebuilt by the next scan.
+const SCHEMA_VERSION: u32 = 2;
+
+const CREATE_TABLES: &str = "
+    DROP TABLE IF EXISTS songs;
+    DROP TABLE IF EXISTS folders;
+    DROP TABLE IF EXISTS covers;
+    CREATE TABLE songs (
+        id INTEGER PRIMARY KEY,
+        path TEXT NOT NULL UNIQUE,
+        etag TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        artist TEXT,
+        album TEXT,
+        album_artist TEXT,
+        disc INTEGER,
+        track INTEGER,
+        seconds INTEGER
+    );
+    CREATE TABLE folders (path TEXT PRIMARY KEY, etag TEXT NOT NULL);
+    CREATE TABLE covers (
+        folder TEXT PRIMARY KEY,
+        path TEXT NOT NULL,
+        etag TEXT NOT NULL,
+        size INTEGER NOT NULL
+    );
+";
+
+/// The library as it was at the last scan. It is a cache and can always be rebuilt.
+pub struct Database {
+    connection: Mutex<Connection>,
+}
+
+/// A file on Nextcloud, as it was at the last scan.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StoredFile {
+    pub path: String,
+    pub etag: String,
+    pub size: u64,
+}
+
+pub struct ScannedSong {
+    pub file: StoredFile,
+    pub title: String,
+    pub tags: Tags,
+}
+
+impl Database {
+    pub fn open(path: &Path) -> Result<Self> {
+        let connection = Connection::open(path)?;
+        connection.pragma_update(None, "journal_mode", "WAL")?;
+        let version: u32 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if version != SCHEMA_VERSION {
+            connection.execute_batch(CREATE_TABLES)?;
+            connection.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        }
+        Ok(Self { connection: Mutex::new(connection) })
+    }
+
+    pub fn songs(&self) -> Result<Vec<StoredSong>> {
+        let connection = self.connection();
+        let mut statement = connection.prepare(
+            "SELECT id, path, title, artist, album, album_artist, disc, track, seconds FROM songs",
+        )?;
+        let songs = statement.query_map([], |row| {
+            Ok(StoredSong {
+                id: row.get(0)?,
+                path: row.get(1)?,
+                title: row.get(2)?,
+                tags: Tags {
+                    title: None,
+                    artist: row.get(3)?,
+                    album: row.get(4)?,
+                    album_artist: row.get(5)?,
+                    disc: row.get(6)?,
+                    track: row.get(7)?,
+                    seconds: row.get(8)?,
+                },
+            })
+        })?;
+        Ok(songs.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn song_file(&self, id: i64) -> Result<Option<StoredFile>> {
+        let connection = self.connection();
+        let query = "SELECT path, etag, size FROM songs WHERE id = ?1";
+        Ok(connection.query_row(query, [id], stored_file).optional()?)
+    }
+
+    pub fn folder_cover(&self, folder: &str) -> Result<Option<StoredFile>> {
+        let connection = self.connection();
+        let query = "SELECT path, etag, size FROM covers WHERE folder = ?1";
+        Ok(connection.query_row(query, [folder], stored_file).optional()?)
+    }
+
+    /// Replaces the covers of the given folders. `None` means the folder has no cover.
+    pub fn save_covers(&self, covers: &HashMap<String, Option<StoredFile>>) -> Result<()> {
+        let mut connection = self.connection();
+        let transaction = connection.transaction()?;
+        for (folder, cover) in covers {
+            transaction.execute("DELETE FROM covers WHERE folder = ?1", [folder])?;
+            if let Some(StoredFile { path, etag, size }) = cover {
+                transaction.execute(
+                    "INSERT INTO covers (folder, path, etag, size) VALUES (?1, ?2, ?3, ?4)",
+                    params![folder, path, etag, size],
+                )?;
+            }
+        }
+        Ok(transaction.commit()?)
+    }
+
+    pub fn song_etags(&self) -> Result<HashMap<String, String>> {
+        self.etags("SELECT path, etag FROM songs")
+    }
+
+    pub fn folder_etags(&self) -> Result<HashMap<String, String>> {
+        self.etags("SELECT path, etag FROM folders")
+    }
+
+    /// Keeps the id of a song that is already known, so a running song is not interrupted.
+    pub fn save_song(&self, song: &ScannedSong) -> Result<()> {
+        let ScannedSong { file, title, tags } = song;
+        self.connection().execute(
+            "INSERT INTO songs
+                (path, etag, size, title, artist, album, album_artist, disc, track, seconds)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+             ON CONFLICT (path) DO UPDATE SET etag = excluded.etag, size = excluded.size,
+                title = excluded.title, artist = excluded.artist, album = excluded.album,
+                album_artist = excluded.album_artist, disc = excluded.disc,
+                track = excluded.track, seconds = excluded.seconds",
+            params![
+                file.path,
+                file.etag,
+                file.size,
+                title,
+                tags.artist,
+                tags.album,
+                tags.album_artist,
+                tags.disc,
+                tags.track,
+                tags.seconds
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete_songs(&self, paths: &[String]) -> Result<()> {
+        let mut connection = self.connection();
+        let transaction = connection.transaction()?;
+        for path in paths {
+            transaction.execute("DELETE FROM songs WHERE path = ?1", [path])?;
+        }
+        Ok(transaction.commit()?)
+    }
+
+    pub fn save_folders(
+        &self,
+        etags: &HashMap<String, String>,
+        gone: &HashSet<String>,
+    ) -> Result<()> {
+        let mut connection = self.connection();
+        let transaction = connection.transaction()?;
+        for path in gone {
+            transaction.execute("DELETE FROM folders WHERE path = ?1", [path])?;
+        }
+        for (path, etag) in etags {
+            transaction.execute(
+                "INSERT OR REPLACE INTO folders (path, etag) VALUES (?1, ?2)",
+                [path, etag],
+            )?;
+        }
+        Ok(transaction.commit()?)
+    }
+
+    pub fn clear(&self) -> Result<()> {
+        Ok(self
+            .connection()
+            .execute_batch("DELETE FROM songs; DELETE FROM folders; DELETE FROM covers;")?)
+    }
+
+    fn etags(&self, query: &str) -> Result<HashMap<String, String>> {
+        let connection = self.connection();
+        let mut statement = connection.prepare(query)?;
+        let etags = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(etags.collect::<rusqlite::Result<_>>()?)
+    }
+
+    fn connection(&self) -> MutexGuard<'_, Connection> {
+        self.connection.lock().expect("database lock poisoned")
+    }
+}
+
+fn stored_file(row: &Row) -> rusqlite::Result<StoredFile> {
+    Ok(StoredFile { path: row.get(0)?, etag: row.get(1)?, size: row.get(2)? })
+}
