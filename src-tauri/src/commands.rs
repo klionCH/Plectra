@@ -1,5 +1,6 @@
 use musicplayer_core::{
-    LibraryContent, LibraryState, Result, ScanProgress, ScanSummary, SignInPage,
+    LibraryContent, LibraryState, Playlist, PlaylistEntry, Result, ScanProgress, ScanSummary,
+    SignInPage, SyncReport,
 };
 use tauri::{AppHandle, State, ipc::Channel};
 
@@ -75,4 +76,75 @@ pub async fn scan(
         let _ = on_progress.send(progress);
     };
     service.get(&app).await?.scan(report).await
+}
+
+#[tauri::command]
+pub async fn playlists(app: AppHandle, service: State<'_, AppService>) -> Result<Vec<Playlist>> {
+    service.get(&app).await?.playlists()
+}
+
+#[tauri::command]
+pub async fn sync_playlists(app: AppHandle, service: State<'_, AppService>) -> Result<SyncReport> {
+    service.get(&app).await?.sync_playlists().await
+}
+
+#[tauri::command]
+pub async fn create_playlist(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    name: String,
+    songs: Vec<i64>,
+) -> Result<Playlist> {
+    service.get(&app).await?.create_playlist(&name, &songs)
+}
+
+#[tauri::command]
+pub async fn add_to_playlist(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    file: String,
+    songs: Vec<i64>,
+) -> Result<Playlist> {
+    service.get(&app).await?.add_to_playlist(&file, &songs)
+}
+
+#[tauri::command]
+pub async fn save_playlist(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    file: String,
+    version: String,
+    entries: Vec<PlaylistEntry>,
+) -> Result<Playlist> {
+    service.get(&app).await?.save_playlist(&file, &version, &entries)
+}
+
+#[tauri::command]
+pub async fn rename_playlist(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    file: String,
+    name: String,
+) -> Result<Playlist> {
+    service.get(&app).await?.rename_playlist(&file, &name).await
+}
+
+#[tauri::command]
+pub async fn delete_playlist(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    file: String,
+    version: String,
+) -> Result<()> {
+    service.get(&app).await?.delete_playlist(&file, &version).await
+}
+
+#[tauri::command]
+pub async fn import_playlist(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    file_name: String,
+    content: Vec<u8>,
+) -> Result<Playlist> {
+    service.get(&app).await?.import_playlist(&file_name, &content)
 }

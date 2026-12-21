@@ -108,6 +108,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 .views { display: flex; gap: var(--space-lg); }
 .views__link { display: grid; align-items: center; min-height: var(--target); border-block: 2px solid transparent; color: var(--color-muted); text-decoration: none; }
+.views--within { padding: 0 var(--space-md); font-size: var(--text-sm); }
+.views--within .views__link[aria-current] { border-color: transparent; }
 .views__link[aria-current] { border-bottom-color: var(--color-accent); color: var(--color-ink); }
 
 /* Items outside the window are not drawn, which keeps large libraries fast. */
@@ -151,21 +153,54 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 
 .song-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-.play-next { color: var(--color-muted); }
-.play-next.is-added { color: var(--color-accent); }
+.song-entry__more { color: var(--color-muted); }
+.song-menu { position: fixed; inset: auto; width: max-content; margin: 0; padding: var(--space-xs) 0; }
+.song-menu:popover-open { display: grid; }
+
+/* Playlists */
+.playlists__new { margin: 0 var(--space-md) var(--space-lg); }
+.playlist { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-md); align-items: center; text-decoration: none; }
+.playlist__count, .album-header__count { color: var(--color-muted); font-size: var(--text-sm); }
+
+/* A sheet asks for one thing on top of the page */
+.sheet { width: min(100% - 2 * var(--space-md), var(--column-narrow)); max-height: calc(100dvh - 2 * var(--space-lg)); margin: auto; padding: 0; overflow: auto; }
+.sheet::backdrop { background: var(--color-scrim); }
+.sheet__content { display: grid; gap: var(--space-md); padding: var(--space-lg) var(--space-md) var(--space-xs); }
+.sheet__title { font-size: var(--text-lg); }
+.sheet__form { display: grid; gap: var(--space-md); }
+.sheet__list { max-height: 50dvh; overflow-y: auto; }
+.sheet__problem { min-height: 2lh; color: var(--color-error); font-size: var(--text-sm); }
+
+/* What just happened, above the mini player */
+.notice {
+  position: fixed;
+  inset: auto var(--space-md) calc(var(--mini-player) + var(--space-md) + env(safe-area-inset-bottom));
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  max-width: var(--column-narrow);
+  margin-inline: auto;
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  background: var(--color-paper-3);
+}
+.notice__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.notice__text.is-problem { color: var(--color-error); }
 
 /* Search */
 .search { padding: 0 var(--space-md) var(--space-md); }
 .search__heading { padding: var(--space-lg) var(--space-md) var(--space-md); }
-.search__empty, .queue__note { padding: var(--space-md); color: var(--color-ink-2); }
+.library__note { padding: var(--space-md); color: var(--color-ink-2); }
 
-/* What plays next */
-.queue__entry { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
-.queue__entry .icon-button { color: var(--color-muted); }
-.queue__entry .song { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-.queue__handle { cursor: grab; touch-action: none; }
-.queue__entry.is-dragged { background: var(--color-accent-wash); }
-.queue__entry.is-dragged .queue__handle { cursor: grabbing; color: var(--color-accent); }
+/* A list that can be put in order */
+.sortable { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+.sortable .icon-button { color: var(--color-muted); }
+.sortable .song { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.song:disabled { opacity: 1; color: var(--color-muted); }
+.sortable__handle { cursor: grab; touch-action: none; }
+.sortable:has([aria-current]), .sortable.is-dragged { background: var(--color-accent-wash); }
+.sortable.is-dragged .sortable__handle { cursor: grabbing; color: var(--color-accent); }
 
 /* The menu for secondary actions */
 .more { position: relative; }

@@ -3,7 +3,7 @@
   let { url, title }: Props = $props();
 
   let missingUrl = $state("");
-  const isMissing = $derived(missingUrl === url);
+  const isMissing = $derived(url === "" || missingUrl === url);
 </script>
 
 <span class="cover">

@@ -16,6 +16,28 @@ export type Album = { id: number; title: string; artist: string | null };
 /** Songs are in playing order: by artist, album, disc and track. */
 export type LibraryContent = { albums: Album[]; songs: Song[] };
 
+/** `songId` is null if the song is not in the library. */
+export type PlaylistEntry = {
+  location: string;
+  label: string | null;
+  seconds: number | null;
+  comments: string[];
+  songId: number | null;
+};
+
+/** `version` changes with the entries, so old ones never replace newer ones. */
+export type Playlist = {
+  file: string;
+  name: string;
+  version: string;
+  entries: PlaylistEntry[];
+  /** False while changes are waiting to be uploaded to Nextcloud. */
+  isUploaded: boolean;
+};
+
+/** `copy` is the version from this device, `refused` lists playlists Nextcloud did not accept. */
+export type SyncReport = { conflicts: { name: string; copy: string }[]; refused: string[] };
+
 export type LibraryState =
   | { step: "signedOut" }
   | { step: "needsFolder" }
@@ -62,6 +84,34 @@ export const coverUrl = (streamUrl: string, album: number) => `${streamUrl}/cove
 
 export function scan(onProgress: (progress: ScanProgress) => void): Promise<ScanSummary> {
   return call("scan", { onProgress: new Channel<ScanProgress>(onProgress) });
+}
+
+/** Changes to the entries are saved on this device. `syncPlaylists` brings them to Nextcloud. */
+export const playlists = () => call<Playlist[]>("playlists");
+export const createPlaylist = (name: string, songs: number[]) =>
+  call<Playlist>("create_playlist", { name, songs });
+export const addToPlaylist = (file: string, songs: number[]) =>
+  call<Playlist>("add_to_playlist", { file, songs });
+export const savePlaylist = (file: string, version: string, entries: PlaylistEntry[]) =>
+  call<Playlist>("save_playlist", { file, version, entries });
+/** Exchanges changes with Nextcloud in both directions. */
+export const syncPlaylists = () => call<SyncReport>("sync_playlists");
+/** Renaming and deleting change the file on Nextcloud right away. */
+export const renamePlaylist = (file: string, name: string) =>
+  call<Playlist>("rename_playlist", { file, name });
+export const deletePlaylist = (file: string, version: string) =>
+  call<void>("delete_playlist", { file, version });
+
+/** Far more than any playlist needs, but it keeps a wrongly chosen film out of the memory. */
+const MAX_PLAYLIST_BYTES = 5_000_000;
+
+export async function importPlaylist(file: File): Promise<Playlist> {
+  if (file.size > MAX_PLAYLIST_BYTES) {
+    const message = "That file is too large for a playlist. Choose one that ends in .m3u or .m3u8.";
+    throw new ApiError("other", message, null, undefined);
+  }
+  const content = Array.from(new Uint8Array(await file.arrayBuffer()));
+  return call("import_playlist", { fileName: file.name, content });
 }
 
 export async function openInBrowser(url: string): Promise<void> {

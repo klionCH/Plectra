@@ -3,7 +3,7 @@ use std::ops::RangeInclusive;
 use percent_encoding::percent_decode_str;
 use reqwest::{
     Method, RequestBuilder, Response, StatusCode,
-    header::{HeaderValue, RANGE},
+    header::{ETAG, HeaderName, HeaderValue, IF_MATCH, IF_NONE_MATCH, RANGE},
 };
 use url::Url;
 
@@ -21,7 +21,7 @@ pub struct Account {
     pub app_password: String,
 }
 
-/// Reads one user's files. Paths are plain text, relative to the user's root folder.
+/// Reads and writes one user's files. Paths are plain text, relative to the user's root folder.
 #[derive(Clone)]
 pub struct NextcloudClient {
     http: HttpClient,
@@ -39,6 +39,19 @@ pub struct Entry {
 pub enum EntryKind {
     Folder,
     File { size: u64 },
+}
+
+impl Entry {
+    pub fn is_file(&self) -> bool {
+        matches!(self.kind, EntryKind::File { .. })
+    }
+}
+
+/// Nextcloud checks this itself, so nothing can change between the check and the upload.
+#[derive(Debug, Clone, Copy)]
+pub enum WriteCondition<'a> {
+    New,
+    Unchanged(&'a str),
 }
 
 pub struct FolderListing {
@@ -68,8 +81,8 @@ impl NextcloudClient {
     }
 
     pub async fn list_folder(&self, path: &str) -> Result<FolderListing> {
-        let method = Method::from_bytes(b"PROPFIND").expect("PROPFIND is a valid method");
-        let request = self.file_request(method, path)?.header("Depth", "1").body(LIST_REQUEST);
+        let request =
+            self.file_request(webdav("PROPFIND"), path)?.header("Depth", "1").body(LIST_REQUEST);
         let response = self.http.send(request).await.map_err(|error| name_missing(error, path))?;
         let xml = response.text().await.map_err(|cause| Error::Unreachable(cause.without_url()))?;
         self.parse_listing(&xml, path)
@@ -96,19 +109,73 @@ impl NextcloudClient {
         self.http.send_unchecked(request).await
     }
 
+    pub async fn download(&self, path: &str) -> Result<Vec<u8>> {
+        let request = self.file_request(Method::GET, path)?;
+        let response = self.http.send(request).await.map_err(|error| name_missing(error, path))?;
+        let bytes =
+            response.bytes().await.map_err(|cause| Error::Unreachable(cause.without_url()))?;
+        Ok(bytes.into())
+    }
+
+    /// Returns the new ETag.
+    pub async fn upload(
+        &self,
+        path: &str,
+        content: Vec<u8>,
+        condition: WriteCondition<'_>,
+    ) -> Result<String> {
+        let (header, value) = match condition {
+            WriteCondition::New => (IF_NONE_MATCH, "*"),
+            WriteCondition::Unchanged(etag) => (IF_MATCH, etag),
+        };
+        let request = self.file_request(Method::PUT, path)?.header(header, value).body(content);
+        let response = self.http.send(request).await.map_err(name_conflict)?;
+        // Without an ETag, the file counts as changed and is read again by the next refresh.
+        let etag = response.headers().get(ETAG).and_then(|etag| etag.to_str().ok());
+        Ok(etag.unwrap_or_default().to_owned())
+    }
+
+    /// Does nothing if the folder already exists.
+    pub async fn create_folder(&self, path: &str) -> Result<()> {
+        let request = self.file_request(webdav("MKCOL"), path)?;
+        match self.http.send(request).await {
+            Err(Error::Server { status: 405 }) => Ok(()),
+            result => result.map(drop),
+        }
+    }
+
+    /// Never replaces a file that already has the new name.
+    pub async fn rename(&self, from: &str, to: &str) -> Result<()> {
+        let request = self
+            .file_request(webdav("MOVE"), from)?
+            .header(HeaderName::from_static("destination"), self.file_url(to)?.as_str())
+            .header(HeaderName::from_static("overwrite"), "F");
+        let result = self.http.send(request).await.map(drop);
+        result.map_err(|error| name_conflict(name_missing(error, from)))
+    }
+
+    pub async fn delete(&self, path: &str, etag: &str) -> Result<()> {
+        let request = self.file_request(Method::DELETE, path)?.header(IF_MATCH, etag);
+        self.http.send(request).await.map(drop).map_err(name_conflict)
+    }
+
     fn api_request(&self, method: Method, address: &str) -> Result<RequestBuilder> {
         let url = self.account.server.join(address).map_err(Error::unexpected)?;
         Ok(self.signed_request(method, url).header("OCS-APIRequest", "true"))
     }
 
     fn file_request(&self, method: Method, path: &str) -> Result<RequestBuilder> {
+        Ok(self.signed_request(method, self.file_url(path)?))
+    }
+
+    fn file_url(&self, path: &str) -> Result<Url> {
         let mut url = self.account.server.clone();
         url.path_segments_mut()
             .map_err(|()| Error::InvalidAddress)?
             .pop_if_empty()
             .extend(["remote.php", "dav", "files", &self.account.user_id])
             .extend(path.split('/').filter(|name| !name.is_empty()));
-        Ok(self.signed_request(method, url))
+        Ok(url)
     }
 
     fn signed_request(&self, method: Method, url: Url) -> RequestBuilder {
@@ -164,6 +231,17 @@ impl NextcloudClient {
             .split_once(&root)
             .map(|(_, path)| path.trim_matches('/').to_owned())
             .ok_or_else(|| Error::unexpected("an entry is outside the user's files"))
+    }
+}
+
+fn webdav(method: &str) -> Method {
+    Method::from_bytes(method.as_bytes()).expect("WebDAV methods are valid")
+}
+
+fn name_conflict(error: Error) -> Error {
+    match error {
+        Error::Server { status: 412 } => Error::Conflict,
+        other => other,
     }
 }
 
