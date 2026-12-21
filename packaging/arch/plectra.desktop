@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Plectra
+Comment=Play the music in your Nextcloud
+Exec=plectra
+Icon=plectra
+Categories=AudioVideo;Audio;Player;
+Terminal=false
