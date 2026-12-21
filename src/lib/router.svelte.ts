@@ -20,6 +20,12 @@ export class Router {
     };
   }
 
+  /** Changes the address of this page without adding a step for the back button. */
+  replace(hash: string) {
+    history.replaceState(null, "", hash);
+    this.#hash = hash;
+  }
+
   async #follow() {
     this.#hash = location.hash;
     const position = this.#scrollPositions.get(this.#hash) ?? 0;

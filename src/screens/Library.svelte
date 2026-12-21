@@ -9,10 +9,13 @@
   import MoreMenu from "../components/MoreMenu.svelte";
   import SongList from "../components/SongList.svelte";
   import type { Song } from "../lib/api";
-  import { artistName } from "../lib/artists";
+  import { artistName, groupByArtist } from "../lib/artists";
   import { Library } from "../lib/library.svelte";
   import type { Player } from "../lib/player.svelte";
   import { Router } from "../lib/router.svelte";
+  import { searchLink } from "../lib/routes";
+  import Queue from "./Queue.svelte";
+  import Search from "./Search.svelte";
 
   type Props = {
     player: Player;
@@ -49,6 +52,7 @@
     return router.start();
   });
 
+  const playNext = (song: Song) => player.playNext(song, streamUrl);
   const play = (songs: Song[], position: number) => player.playFrom(songs, position, streamUrl);
 </script>
 
@@ -69,13 +73,20 @@
         <Icon name="back" />
       </button>
     {/if}
-    <MoreMenu
-      actions={[
-        { label: "Scan again", run: () => library.scan() },
-        { label: "Change music folder", run: onChangeFolder },
-        { label: "Sign out", run: onSignOut },
-      ]}
-    />
+    <div class="library__tools">
+      {#if isOverview}
+        <a class="icon-button" href={searchLink("")} aria-label="Search" title="Search">
+          <Icon name="search" />
+        </a>
+      {/if}
+      <MoreMenu
+        actions={[
+          { label: "Scan again", run: () => library.scan() },
+          { label: "Change music folder", run: onChangeFolder },
+          { label: "Sign out", run: onSignOut },
+        ]}
+      />
+    </div>
   </div>
   <p class={["library__status", { "is-problem": library.problem !== "" }]} role="status">
     {status}
@@ -85,7 +96,9 @@
     <MiniPlayer {player} {streamUrl} onOpen={() => (isPlayerOpen = true)} />
   {/if}
 
-  {#if library.songs.length === 0}
+  {#if route.page === "queue"}
+    <Queue {player} />
+  {:else if library.songs.length === 0}
     {#if library.isLoaded && !library.isScanning}
       <section class="library__empty">
         <h1>No songs found</h1>
@@ -99,13 +112,24 @@
     <AlbumGrid albums={library.albums} {streamUrl} />
   {:else if route.page === "artists"}
     <h1 class="visually-hidden">Artists</h1>
-    <ArtistList albums={library.albums} {streamUrl} />
+    <ArtistList artists={groupByArtist(library.albums)} {streamUrl} />
   {:else if route.page === "songs"}
     <h1 class="visually-hidden">Songs</h1>
     <SongList
       songs={library.songs}
       playingId={player.song?.id}
       onPlay={(position) => play(library.songs, position)}
+      onPlayNext={playNext}
+    />
+  {:else if route.page === "search"}
+    <Search
+      {library}
+      query={route.query}
+      {streamUrl}
+      playingId={player.song?.id}
+      onSearch={(query) => router.replace(searchLink(query))}
+      onPlay={play}
+      onPlayNext={playNext}
     />
   {:else if route.page === "artist"}
     <h1 class="library__title">{route.name}</h1>
@@ -122,6 +146,7 @@
       {streamUrl}
       playingId={player.song?.id}
       onPlay={(position) => play(openSongs, position)}
+      onPlayNext={playNext}
     />
   {:else}
     <h1 class="library__title">This album is no longer in your library</h1>

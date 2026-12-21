@@ -2,7 +2,9 @@
   import { coverUrl } from "../lib/api";
   import { artistName } from "../lib/artists";
   import type { Player } from "../lib/player.svelte";
+  import { QUEUE_LINK } from "../lib/routes";
   import Cover from "./Cover.svelte";
+  import Icon from "./Icon.svelte";
   import SeekBar from "./SeekBar.svelte";
   import Transport from "./Transport.svelte";
   import VolumeControl from "./VolumeControl.svelte";
@@ -34,5 +36,10 @@
     <SeekBar {player} />
     <Transport {player} />
   </div>
-  <VolumeControl {player} />
+  <div class="mini__side">
+    <a class="icon-button" href={QUEUE_LINK} aria-label="Up next" title="Up next">
+      <Icon name="queue" />
+    </a>
+    <VolumeControl {player} />
+  </div>
 </section>

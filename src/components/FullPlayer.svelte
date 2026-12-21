@@ -3,6 +3,7 @@
   import { coverUrl, type Album } from "../lib/api";
   import { artistName } from "../lib/artists";
   import type { Player } from "../lib/player.svelte";
+  import { QUEUE_LINK } from "../lib/routes";
   import Cover from "./Cover.svelte";
   import Icon from "./Icon.svelte";
   import SeekBar from "./SeekBar.svelte";
@@ -23,14 +24,25 @@
 </script>
 
 <dialog class="player glass" aria-label="Player" bind:this={dialog} onclose={onClose}>
-  <button
-    type="button"
-    class="icon-button player__close"
-    aria-label="Close player"
-    onclick={() => dialog.close()}
-  >
-    <Icon name="close" />
-  </button>
+  <div class="player__bar">
+    <a
+      class="icon-button"
+      href={QUEUE_LINK}
+      aria-label="Up next"
+      title="Up next"
+      onclick={() => dialog.close()}
+    >
+      <Icon name="queue" />
+    </a>
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Close player"
+      onclick={() => dialog.close()}
+    >
+      <Icon name="close" />
+    </button>
+  </div>
   {#if player.song}
     <Cover url={coverUrl(streamUrl, player.song.albumId)} title={player.song.title} />
     <div class="player__panel">

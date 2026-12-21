@@ -1,12 +1,10 @@
 <script lang="ts">
-  import { coverUrl, type Album } from "../lib/api";
-  import { groupByArtist } from "../lib/artists";
+  import { coverUrl } from "../lib/api";
+  import type { Artist } from "../lib/artists";
   import { artistLink } from "../lib/routes";
   import Cover from "./Cover.svelte";
 
-  let { albums, streamUrl }: { albums: Album[]; streamUrl: string } = $props();
-
-  const artists = $derived(groupByArtist(albums));
+  let { artists, streamUrl }: { artists: Artist[]; streamUrl: string } = $props();
 </script>
 
 <ul class="rows">
