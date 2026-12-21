@@ -22,6 +22,7 @@
   import { Playlists } from "../lib/playlists.svelte";
   import { Router } from "../lib/router.svelte";
   import { PLAYLISTS_LINK, playlistLink, searchLink, SETTINGS_LINK } from "../lib/routes";
+  import { describeSong } from "../lib/system-media";
   import PlaylistPage from "./PlaylistPage.svelte";
   import Queue from "./Queue.svelte";
   import Search from "./Search.svelte";
@@ -89,6 +90,9 @@
     if (!library.progress) return "Looking for changes";
     return `Reading song ${library.progress.done} of ${library.progress.total}`;
   });
+
+  const playingAlbum = $derived(player.song && library.album(player.song.albumId));
+  $effect(() => describeSong(player.song, playingAlbum, streamUrl));
 
   onMount(() => {
     void open();
@@ -365,7 +369,7 @@
   <FullPlayer
     {player}
     {streamUrl}
-    album={player.song && library.album(player.song.albumId)}
+    album={playingAlbum}
     onClose={() => (isPlayerOpen = false)}
   />
 {/if}
