@@ -129,6 +129,10 @@ ul { margin: 0; padding: 0; list-style: none; }
 /* Items outside the window are not drawn, which keeps large libraries fast. */
 .albums { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: var(--space-lg) var(--space-md); padding: 0 var(--space-md); }
 .albums > li { content-visibility: auto; contain-intrinsic-size: auto 176px auto 232px; }
+/* The lettering is 180 columns of 0.7em each. Its text size makes it as wide as the albums above. */
+.lettering { container-type: inline-size; margin-top: var(--space-3xl); padding: 0 var(--space-md); }
+.lettering__art { margin: 0; color: var(--color-accent); font-family: var(--font-body); font-stretch: normal; font-size: calc(100cqi / 126); line-height: 1.12; }
+.lettering__edge { color: color-mix(in oklab, var(--color-accent) 40%, transparent); }
 .album { display: grid; align-content: start; }
 .album__cover { position: relative; display: grid; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--color-ink); cursor: pointer; }
 .album__play { position: absolute; inset: 0; display: grid; place-content: center; place-items: center; opacity: 0; }

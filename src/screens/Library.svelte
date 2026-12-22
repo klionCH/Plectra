@@ -4,6 +4,7 @@
   import AlbumPage from "../components/AlbumPage.svelte";
   import ArtistList from "../components/ArtistList.svelte";
   import FullPlayer from "../components/FullPlayer.svelte";
+  import Lettering from "../components/Lettering.svelte";
   import Icon from "../components/Icon.svelte";
   import MiniPlayer from "../components/MiniPlayer.svelte";
   import MoreMenu from "../components/MoreMenu.svelte";
@@ -291,6 +292,7 @@
   {:else if route.page === "albums"}
     <h1 class="visually-hidden">Albums</h1>
     <AlbumGrid albums={library.albums} {streamUrl} onPlay={playAlbum} />
+    <Lettering />
   {:else if route.page === "artists"}
     <h1 class="visually-hidden">Artists</h1>
     <ArtistList artists={groupByArtist(library.albums)} {streamUrl} />
