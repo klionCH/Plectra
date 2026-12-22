@@ -61,6 +61,7 @@
     route.page === "playlist" ? playlists.find(route.file) : undefined,
   );
 
+  /** Only an album or a playlist has actions of its own. */
   const actions = $derived.by(() => {
     if (openPlaylist) {
       const playlist = openPlaylist;
@@ -70,14 +71,7 @@
       ];
     }
     if (openAlbum) return [{ label: "Add to playlist", run: () => addToPlaylist(openSongs) }];
-    const general = [
-      { label: "Scan again", run: scan },
-      { label: "Settings", run: () => (location.hash = SETTINGS_LINK) },
-      { label: "Change music folder", run: onChangeFolder },
-      { label: "Sign out", run: signOut },
-    ];
-    if (route.page !== "playlists") return general;
-    return [{ label: "Import playlist", run: () => importField.click() }, ...general];
+    return [];
   });
 
   const status = $derived.by(() => {
@@ -212,7 +206,13 @@
           <Icon name="search" />
         </a>
       {/if}
-      <MoreMenu {actions} />
+      {#if actions.length > 0}
+        <MoreMenu {actions} />
+      {:else if route.page !== "settings"}
+        <a class="icon-button" href={SETTINGS_LINK} aria-label="Settings" title="Settings">
+          <Icon name="settings" />
+        </a>
+      {/if}
     </div>
   </div>
   {#if isInLibrary}
@@ -237,16 +237,27 @@
   {#if route.page === "queue"}
     <Queue {player} />
   {:else if route.page === "settings"}
-    <Settings />
+    <Settings
+      section={route.section}
+      onSwitch={(hash) => router.replace(hash)}
+      onScan={scan}
+      {onChangeFolder}
+      onSignOut={signOut}
+    />
   {:else if route.page === "playlists"}
     <h1 class="visually-hidden">Playlists</h1>
-    <button
-      type="button"
-      class="button button--primary playlists__new"
-      onclick={() => (task = { kind: "create", songs: [] })}
-    >
-      New playlist
-    </button>
+    <div class="playlists__actions">
+      <button
+        type="button"
+        class="button button--primary"
+        onclick={() => (task = { kind: "create", songs: [] })}
+      >
+        New playlist
+      </button>
+      <button type="button" class="button" onclick={() => importField.click()}>
+        Import playlist
+      </button>
+    </div>
     {#if playlists.all.length > 0}
       <PlaylistList playlists={playlists.all} />
     {:else if playlists.isChecked}

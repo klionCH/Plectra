@@ -5,6 +5,7 @@
   import { followPlayback } from "./lib/background-playback";
   import { messageFor } from "./lib/errors";
   import { Player } from "./lib/player.svelte";
+  import { followShortcuts } from "./lib/shortcuts";
   import { followSystemButtons } from "./lib/system-media";
   import ChooseFolder from "./screens/ChooseFolder.svelte";
   import LibraryScreen from "./screens/Library.svelte";
@@ -12,6 +13,7 @@
 
   const player = new Player(new Audio());
   followSystemButtons(player);
+  followShortcuts(window, player);
 
   let library = $state.raw<LibraryState | null>(null);
   let isChangingFolder = $state(false);
