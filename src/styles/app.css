@@ -203,11 +203,13 @@ ul { margin: 0; padding: 0; list-style: none; }
 /* A sheet asks for one thing on top of the page */
 .sheet { width: min(100% - 2 * var(--space-md), var(--column-narrow)); max-height: calc(100dvh - 2 * var(--space-lg)); margin: auto; padding: 0; overflow: auto; }
 .sheet::backdrop { background: var(--color-scrim); }
-.sheet__content { display: grid; gap: var(--space-md); padding: var(--space-lg) var(--space-md) var(--space-xs); }
+.sheet__content { display: grid; gap: var(--space-md); padding: var(--space-lg) var(--space-md); }
 .sheet__title { font-size: var(--text-lg); }
 .sheet__form { display: grid; gap: var(--space-md); }
 .sheet__list { max-height: 50dvh; overflow-y: auto; }
-.sheet__problem { min-height: 2lh; color: var(--color-error); font-size: var(--text-sm); }
+/* Takes room only when there is something to say, so the sheet ends with its last button. */
+.sheet__problem { color: var(--color-error); font-size: var(--text-sm); }
+.sheet__problem:empty { display: none; }
 
 /* What just happened, above the mini player */
 .notice {
