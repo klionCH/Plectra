@@ -70,12 +70,7 @@
       ];
     }
     if (openAlbum) return [{ label: "Add to playlist", run: () => addToPlaylist(openSongs) }];
-    const general = [
-      { label: "Scan again", run: scan },
-      { label: "Settings", run: () => (location.hash = SETTINGS_LINK) },
-      { label: "Change music folder", run: onChangeFolder },
-      { label: "Sign out", run: signOut },
-    ];
+    const general = [{ label: "Settings", run: () => (location.hash = SETTINGS_LINK) }];
     if (route.page !== "playlists") return general;
     return [{ label: "Import playlist", run: () => importField.click() }, ...general];
   });
@@ -237,7 +232,13 @@
   {#if route.page === "queue"}
     <Queue {player} />
   {:else if route.page === "settings"}
-    <Settings section={route.section} onSwitch={(hash) => router.replace(hash)} />
+    <Settings
+      section={route.section}
+      onSwitch={(hash) => router.replace(hash)}
+      onScan={scan}
+      {onChangeFolder}
+      onSignOut={signOut}
+    />
   {:else if route.page === "playlists"}
     <h1 class="visually-hidden">Playlists</h1>
     <button

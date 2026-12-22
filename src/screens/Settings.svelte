@@ -1,6 +1,7 @@
 <script lang="ts">
-  import type { Component } from "svelte";
+  import type { Snippet } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
+  import NextcloudSettings from "../components/NextcloudSettings.svelte";
   import ShortcutList from "../components/ShortcutList.svelte";
   import ThemeSettings from "../components/ThemeSettings.svelte";
   import { settingsLink, SETTINGS_SECTIONS, type SettingsSection } from "../lib/routes";
@@ -9,19 +10,26 @@
   const WIDE_WINDOW = "min-width: 45rem";
   const FIRST_SECTION: SettingsSection = SETTINGS_SECTIONS[0];
 
-  const SECTIONS: Record<SettingsSection, { title: string; content: Component }> = {
-    theme: { title: "Theme", content: ThemeSettings },
-    shortcuts: { title: "Shortcuts", content: ShortcutList },
-  };
-
   let {
     section,
     onSwitch,
+    onScan,
+    onChangeFolder,
+    onSignOut,
   }: {
     section?: SettingsSection;
     /** Shows another address without adding a step for the back button. */
     onSwitch: (hash: string) => void;
+    onScan: () => void;
+    onChangeFolder: () => void;
+    onSignOut: () => void;
   } = $props();
+
+  const SECTIONS: Record<SettingsSection, { title: string; content: Snippet }> = {
+    theme: { title: "Theme", content: theme },
+    shortcuts: { title: "Shortcuts", content: shortcuts },
+    nextcloud: { title: "Nextcloud", content: nextcloud },
+  };
 
   const isWide = new MediaQuery(WIDE_WINDOW);
   const shown = $derived(section ?? (isWide.current ? FIRST_SECTION : undefined));
@@ -38,6 +46,16 @@
     onSwitch(settingsLink(id));
   }
 </script>
+
+{#snippet theme()}
+  <ThemeSettings />
+{/snippet}
+{#snippet shortcuts()}
+  <ShortcutList />
+{/snippet}
+{#snippet nextcloud()}
+  <NextcloudSettings {onScan} {onChangeFolder} {onSignOut} />
+{/snippet}
 
 <h1 class="library__title">{title}</h1>
 <div class="settings">
@@ -60,9 +78,8 @@
     </nav>
   {/if}
   {#if shown}
-    {const Content = $derived(SECTIONS[shown].content)}
     <section aria-label={SECTIONS[shown].title}>
-      <Content />
+      {@render SECTIONS[shown].content()}
     </section>
   {/if}
 </div>

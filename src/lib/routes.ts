@@ -1,4 +1,4 @@
-export const SETTINGS_SECTIONS = ["theme", "shortcuts"] as const;
+export const SETTINGS_SECTIONS = ["theme", "shortcuts", "nextcloud"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export type Route =
