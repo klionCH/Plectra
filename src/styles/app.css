@@ -29,8 +29,20 @@ ul { margin: 0; padding: 0; list-style: none; }
   color: var(--color-ink);
   cursor: pointer;
 }
-.button { padding: var(--space-xs) var(--space-lg); border: var(--rule-hair) solid var(--color-ink-2); }
+/* One primary button per screen, for its main task. Every other button is secondary. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-xs) var(--space-lg);
+  border: var(--rule-hair) solid transparent;
+  text-align: center;
+  text-decoration: none;
+}
 .button--primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
+.button--secondary { border-color: var(--color-ink-2); }
+/* A row of buttons, primary first. */
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); padding: 0 var(--space-md) var(--space-lg); }
 .icon-button { display: grid; place-items: center; width: var(--target); padding: 0; }
 .toggle { color: var(--color-muted); }
 .toggle[aria-pressed="true"] { color: var(--color-accent); }
@@ -40,8 +52,10 @@ ul { margin: 0; padding: 0; list-style: none; }
 .row:focus-visible, .mini__song:focus-visible { outline-offset: -2px; }
 :disabled { opacity: 0.55; cursor: not-allowed; }
 @media (hover: hover) {
-  .button:hover:enabled, .icon-button:hover:not(:disabled), .row:hover:enabled, .mini__song:hover:enabled { background: var(--color-paper-3); }
-  .button--primary:hover:enabled, .icon-button--primary:hover:enabled { background: var(--color-ink); }
+  .icon-button:hover:not(:disabled), .row:hover:enabled, .mini__song:hover:enabled { background: var(--color-paper-3); }
+  .button--primary:hover:enabled { border-color: var(--color-ink); background: var(--color-ink); }
+  .button--secondary:hover:enabled { border-color: var(--color-ink); background: var(--color-paper-3); }
+  .icon-button--primary:hover:enabled { background: var(--color-ink); }
 }
 .button:active:enabled, .icon-button:active:enabled { transform: translateY(1px); }
 
@@ -135,7 +149,9 @@ ul { margin: 0; padding: 0; list-style: none; }
 .artist__count { color: var(--color-muted); font-size: var(--text-sm); }
 
 .song { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-md); align-items: center; }
-.song.has-leading { grid-template-columns: 3ch minmax(0, 3fr) minmax(0, 2fr); }
+/* Only albums number their songs. On phones the album header names the artist, so the title gets the room. */
+.song.has-leading { grid-template-columns: 3ch minmax(0, 1fr); }
+.song.has-leading .song__artist { display: none; }
 .song > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .song__leading, .song__artist, .song__time { color: var(--color-muted); font-size: var(--text-sm); }
 .song__time { display: none; text-align: end; }
@@ -151,6 +167,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 @media (min-width: 45rem) {
   .song { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 8ch; }
   .song.has-leading { grid-template-columns: 3ch minmax(0, 3fr) minmax(0, 2fr) 8ch; }
+  .song.has-leading .song__artist { display: block; }
   .song__time { display: block; }
   .album-header { grid-template-columns: 256px minmax(0, 1fr); gap: var(--space-lg); }
   .album-header h1 { font-size: var(--text-2xl); }
@@ -166,7 +183,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 .song-menu:popover-open { display: grid; }
 
 /* Playlists */
-.playlists__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); padding: 0 var(--space-md) var(--space-lg); }
 .playlist { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-md); align-items: center; text-decoration: none; }
 .playlist__count, .album-header__count { color: var(--color-muted); font-size: var(--text-sm); }
 
@@ -187,11 +203,13 @@ ul { margin: 0; padding: 0; list-style: none; }
 /* A sheet asks for one thing on top of the page */
 .sheet { width: min(100% - 2 * var(--space-md), var(--column-narrow)); max-height: calc(100dvh - 2 * var(--space-lg)); margin: auto; padding: 0; overflow: auto; }
 .sheet::backdrop { background: var(--color-scrim); }
-.sheet__content { display: grid; gap: var(--space-md); padding: var(--space-lg) var(--space-md) var(--space-xs); }
+.sheet__content { display: grid; gap: var(--space-md); padding: var(--space-lg) var(--space-md); }
 .sheet__title { font-size: var(--text-lg); }
 .sheet__form { display: grid; gap: var(--space-md); }
 .sheet__list { max-height: 50dvh; overflow-y: auto; }
-.sheet__problem { min-height: 2lh; color: var(--color-error); font-size: var(--text-sm); }
+/* Takes room only when there is something to say, so the sheet ends with its last button. */
+.sheet__problem { color: var(--color-error); font-size: var(--text-sm); }
+.sheet__problem:empty { display: none; }
 
 /* What just happened, above the mini player */
 .notice {
@@ -306,7 +324,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .player > .cover { margin-top: auto; }
 .player__panel { margin-bottom: auto; }
 .player::backdrop { background: transparent; }
-.player__bar { display: flex; justify-content: space-between; align-self: stretch; }
+.player__bar { display: flex; align-self: stretch; }
 .player > .cover { width: var(--player-width); }
 .player__panel { display: grid; gap: var(--space-xs); width: max(var(--player-width), min(100%, 320px)); }
 .player__song { display: grid; gap: var(--space-2xs); min-width: 0; text-align: center; }

@@ -246,7 +246,7 @@
     />
   {:else if route.page === "playlists"}
     <h1 class="visually-hidden">Playlists</h1>
-    <div class="playlists__actions">
+    <div class="actions">
       <button
         type="button"
         class="button button--primary"
@@ -254,7 +254,7 @@
       >
         New playlist
       </button>
-      <button type="button" class="button" onclick={() => importField.click()}>
+      <button type="button" class="button button--secondary" onclick={() => importField.click()}>
         Import playlist
       </button>
     </div>
