@@ -1,4 +1,5 @@
 import { prepareSong, songUrl, type Song } from "./api";
+import { songToLoadAhead } from "./load-ahead";
 import { jumpTarget, nextPosition } from "./playback-clock";
 import * as queues from "./queue";
 import type { Queue } from "./queue";
@@ -14,7 +15,12 @@ const NOTHING: Queue<Song> = queues.EMPTY;
 export type Repeat = "off" | "all" | "one";
 const AFTER_REPEAT: Record<Repeat, Repeat> = { off: "all", all: "one", one: "off" };
 
-/** Plays a queue of songs. It knows nothing about scans, so they cannot interrupt it. */
+/**
+ * Plays a queue of songs. It knows nothing about scans, so they cannot interrupt it.
+ *
+ * Two audio elements take turns: while one plays, the other loads the next song, so the next song
+ * starts the moment the current one ends.
+ */
 export class Player {
   isPlaying = $state(false);
   /** Moves evenly with every frame, unlike the position the browser reports. */
@@ -25,9 +31,13 @@ export class Player {
   #queue = $state.raw(NOTHING);
   #streamUrl = "";
   #preparedKey: number | null = null;
+  #standbyKey: number | null = null;
   #isWaitingForData = false;
   #frame = 0;
-  readonly #audio: HTMLAudioElement;
+  /** The element that plays. */
+  #audio: HTMLAudioElement;
+  /** The element that holds the next song. */
+  #standby: HTMLAudioElement;
 
   repeat = $state<Repeat>("off");
   isShuffled = $state(false);
@@ -39,21 +49,11 @@ export class Player {
   );
   readonly duration = $derived(this.#duration || this.song?.seconds || 0);
 
-  constructor(audio: HTMLAudioElement) {
+  constructor(audio: HTMLAudioElement, standby: HTMLAudioElement) {
     this.#audio = audio;
-    audio.preload = "auto";
-    audio.volume = loudness(this.#volume);
-    audio.addEventListener("play", () => {
-      this.isPlaying = true;
-      this.#followAudio();
-    });
-    audio.addEventListener("pause", () => (this.isPlaying = false));
-    audio.addEventListener("waiting", () => (this.#isWaitingForData = true));
-    audio.addEventListener("playing", () => (this.#isWaitingForData = false));
-    audio.addEventListener("timeupdate", () => this.#prepareNext());
-    audio.addEventListener("durationchange", () => (this.#duration = knownLength(audio.duration)));
-    audio.addEventListener("ended", () => this.#continue());
-    audio.addEventListener("error", () => this.#fail());
+    this.#standby = standby;
+    this.#listenTo(audio);
+    this.#listenTo(standby);
   }
 
   /** The position of the volume control, from 0 to 1. */
@@ -64,6 +64,7 @@ export class Player {
   set volume(position: number) {
     this.#volume = position;
     this.#audio.volume = loudness(position);
+    this.#standby.volume = loudness(position);
     saveVolume(position);
   }
 
@@ -92,7 +93,9 @@ export class Player {
   }
 
   next() {
-    if (this.hasNext) this.#start(this.#following());
+    if (!this.hasNext) return;
+    if (this.#isNextLoaded()) this.#handOver();
+    else this.#start(this.#following());
   }
 
   previous() {
@@ -144,9 +147,31 @@ export class Player {
   stop() {
     this.#queue = NOTHING;
     this.#reset();
+    this.#forgetStandby();
     this.#audio.pause();
     this.#audio.removeAttribute("src");
     this.#audio.load();
+  }
+
+  /** Events of the element that waits are not about the song that plays. */
+  #listenTo(audio: HTMLAudioElement) {
+    audio.preload = "auto";
+    audio.volume = loudness(this.#volume);
+    const whilePlaying = (event: string, action: () => void) =>
+      audio.addEventListener(event, () => {
+        if (audio === this.#audio) action();
+      });
+    whilePlaying("play", () => {
+      this.isPlaying = true;
+      this.#followAudio();
+    });
+    whilePlaying("pause", () => (this.isPlaying = false));
+    whilePlaying("waiting", () => (this.#isWaitingForData = true));
+    whilePlaying("playing", () => (this.#isWaitingForData = false));
+    whilePlaying("timeupdate", () => this.#prepareNext());
+    whilePlaying("durationchange", () => (this.#duration = knownLength(audio.duration)));
+    whilePlaying("ended", () => this.#continue());
+    whilePlaying("error", () => this.#fail());
   }
 
   #following(): Queue<Song> {
@@ -161,6 +186,8 @@ export class Player {
   #start(queue: Queue<Song>) {
     this.#queue = queue;
     this.#preparedKey = null;
+    // A new queue numbers its songs anew, so the loaded song could be mistaken for another.
+    this.#forgetStandby();
     this.#reset();
     if (!this.song) return;
     this.#audio.src = songUrl(this.#streamUrl, this.song.id);
@@ -183,7 +210,44 @@ export class Player {
     this.#frame = requestAnimationFrame(showFrame);
   }
 
+  #isNextLoaded(): boolean {
+    const following = queues.current(this.#following());
+    return following?.key === this.#standbyKey && this.#standby.error === null;
+  }
+
+  /** The waiting element already holds the next song, so it starts without loading. */
+  #handOver() {
+    const finished = this.#audio;
+    this.#audio = this.#standby;
+    this.#standby = finished;
+    this.#queue = this.#following();
+    this.#preparedKey = null;
+    this.#forgetStandby();
+    this.#reset();
+    // It learned its length while it waited, when nobody listened.
+    this.#duration = knownLength(this.#audio.duration);
+    this.#isWaitingForData = false;
+    this.#play();
+  }
+
+  #forgetStandby() {
+    this.#standbyKey = null;
+    this.#standby.pause();
+    this.#standby.removeAttribute("src");
+    this.#standby.load();
+  }
+
+  #loadAhead() {
+    const secondsLeft = this.duration - this.#audio.currentTime;
+    const following = this.hasNext ? queues.current(this.#following()) : undefined;
+    const song = songToLoadAhead(following, this.#standbyKey, secondsLeft);
+    if (!song) return;
+    this.#standbyKey = song.key;
+    this.#standby.src = songUrl(this.#streamUrl, song.item.id);
+  }
+
   #prepareNext() {
+    this.#loadAhead();
     if (!this.hasNext || this.#audio.currentTime < PREPARE_NEXT_AFTER_SECONDS) return;
     const following = queues.current(this.#following());
     if (!following || following.key === this.#preparedKey) return;
