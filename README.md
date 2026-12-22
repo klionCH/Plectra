@@ -1,3 +1,5 @@
+<img src="docs/logo/logo-with-name.png" alt="" width="120">
+
 # Plectra
 
 A music player for the songs in your own Nextcloud.
