@@ -1,8 +1,8 @@
 import { prepareSong, songUrl, type Song } from "./api";
-import { nextPosition } from "./playback-clock";
+import { jumpTarget, nextPosition } from "./playback-clock";
 import * as queues from "./queue";
 import type { Queue } from "./queue";
-import { loadVolume, loudness, saveVolume } from "./volume";
+import { loadVolume, loudness, nudged, saveVolume } from "./volume";
 
 /** Later than this, "previous" starts the song again instead of leaving it. */
 const RESTART_AFTER_SECONDS = 3;
@@ -65,6 +65,10 @@ export class Player {
     this.#volume = position;
     this.#audio.volume = loudness(position);
     saveVolume(position);
+  }
+
+  changeVolume(step: number) {
+    this.volume = nudged(this.volume, step);
   }
 
   playFrom(songs: readonly Song[], position: number, streamUrl: string) {
@@ -131,6 +135,10 @@ export class Player {
   seek(seconds: number) {
     this.#audio.currentTime = seconds;
     this.elapsed = seconds;
+  }
+
+  seekBy(seconds: number) {
+    if (this.song) this.seek(jumpTarget(this.elapsed, seconds, this.duration));
   }
 
   stop() {
