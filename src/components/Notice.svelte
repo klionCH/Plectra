@@ -25,7 +25,7 @@
 <div class="notice" role={message.isProblem ? "alert" : "status"}>
   <p class={["notice__text", { "is-problem": message.isProblem }]}>{message.text}</p>
   {#if message.undo}
-    <button type="button" class="button" onclick={undo}>Undo</button>
+    <button type="button" class="button button--secondary" onclick={undo}>Undo</button>
   {/if}
   <button type="button" class="icon-button" aria-label="Close message" onclick={onClose}>
     <Icon name="remove" />

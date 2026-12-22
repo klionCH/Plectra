@@ -110,7 +110,7 @@
     >
       Trust this server
     </button>
-    <button type="button" class="button" onclick={() => (step = "address")}>Go back</button>
+    <button type="button" class="button button--secondary" onclick={() => (step = "address")}>Go back</button>
   {:else}
     <h1>Allow access in your browser</h1>
     <p>This screen continues by itself.</p>
@@ -118,6 +118,6 @@
     <button type="button" class="button button--primary" onclick={openPageAgain}>
       Open browser again
     </button>
-    <button type="button" class="button" onclick={cancel}>Cancel</button>
+    <button type="button" class="button button--secondary" onclick={cancel}>Cancel</button>
   {/if}
 </main>

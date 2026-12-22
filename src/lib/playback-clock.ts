@@ -13,3 +13,9 @@ export function nextPosition(shown: number, reported: number, secondsPassed: num
   if (Math.abs(difference) > JUMP_SECONDS) return reported;
   return Math.max(shown, expected + difference * CORRECTION);
 }
+
+/** Where a jump by `step` seconds lands. It stays within the song; an unknown length has no end. */
+export function jumpTarget(position: number, step: number, length: number): number {
+  const target = Math.max(position + step, 0);
+  return length > 0 ? Math.min(target, length) : target;
+}

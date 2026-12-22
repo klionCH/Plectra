@@ -63,7 +63,7 @@
     {:else if problem}
       <li class="folders__note">
         <p role="alert">{problem}</p>
-        <button type="button" class="button" onclick={() => open(path)}>Try again</button>
+        <button type="button" class="button button--secondary" onclick={() => open(path)}>Try again</button>
       </li>
     {:else if folders.length === 0}
       <li class="folders__note">No folders in here</li>
@@ -80,7 +80,7 @@
       {path === "" ? "Use all folders" : "Use this folder"}
     </button>
     {#if onCancel}
-      <button type="button" class="button" onclick={onCancel}>Cancel</button>
+      <button type="button" class="button button--secondary" onclick={onCancel}>Cancel</button>
     {/if}
   </footer>
 </main>

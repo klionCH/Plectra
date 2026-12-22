@@ -1,70 +1,85 @@
 <script lang="ts">
-  import Slider from "../components/Slider.svelte";
-  import {
-    accentColor,
-    applyTheme,
-    isSameTheme,
-    loadTheme,
-    MAX_HUE,
-    PRESETS,
-    saveTheme,
-    type Theme,
-  } from "../lib/theme";
+  import type { Snippet } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
+  import NextcloudSettings from "../components/NextcloudSettings.svelte";
+  import ShortcutList from "../components/ShortcutList.svelte";
+  import ThemeSettings from "../components/ThemeSettings.svelte";
+  import { settingsLink, SETTINGS_SECTIONS, type SettingsSection } from "../lib/routes";
 
-  const HUE_KEY_STEP = 5;
-  const INTENSITY_KEY_STEP = 0.05;
+  /** Wide windows show the sections and the chosen one side by side. Same width as in app.css. */
+  const WIDE_WINDOW = "min-width: 45rem";
+  const FIRST_SECTION: SettingsSection = SETTINGS_SECTIONS[0];
 
-  let theme = $state.raw(loadTheme());
+  let {
+    section,
+    onSwitch,
+    onScan,
+    onChangeFolder,
+    onSignOut,
+  }: {
+    section?: SettingsSection;
+    /** Shows another address without adding a step for the back button. */
+    onSwitch: (hash: string) => void;
+    onScan: () => void;
+    onChangeFolder: () => void;
+    onSignOut: () => void;
+  } = $props();
 
-  function preview(changed: Theme) {
-    theme = changed;
-    applyTheme(changed);
-  }
+  const SECTIONS: Record<SettingsSection, { title: string; content: Snippet }> = {
+    theme: { title: "Theme", content: theme },
+    shortcuts: { title: "Shortcuts", content: shortcuts },
+    nextcloud: { title: "Nextcloud", content: nextcloud },
+  };
 
-  function choose(changed: Theme) {
-    preview(changed);
-    saveTheme(changed);
+  const isWide = new MediaQuery(WIDE_WINDOW);
+  const shown = $derived(section ?? (isWide.current ? FIRST_SECTION : undefined));
+  const isListVisible = $derived(isWide.current || !shown);
+  const title = $derived(shown && !isListVisible ? SECTIONS[shown].title : "Settings");
+
+  /**
+   * Going from one section to another is not a step of its own, so the back button leaves the
+   * settings. Only opening a section from the list on a phone is a step, to return to the list.
+   */
+  function open(event: MouseEvent, id: SettingsSection) {
+    if (!shown) return;
+    event.preventDefault();
+    onSwitch(settingsLink(id));
   }
 </script>
 
-<h1 class="library__title">Settings</h1>
-<h2 class="settings__heading">Color theme</h2>
-<ul class="rows">
-  {#each PRESETS as { name, hue, intensity } (name)}
-    {const isChosen = $derived(isSameTheme(theme, { hue, intensity }))}
-    <li>
-      <button
-        type="button"
-        class="row preset"
-        aria-pressed={isChosen}
-        onclick={() => choose({ hue, intensity })}
-      >
-        <span class="preset__color" style:background={accentColor({ hue, intensity })}></span>
-        <span class="preset__name">{name}</span>
-      </button>
-    </li>
-  {/each}
-</ul>
-<h2 class="settings__heading">Your own color</h2>
-<div class="settings__sliders">
-  <span>Color</span>
-  <Slider
-    label="Color"
-    value={theme.hue}
-    max={MAX_HUE}
-    keyStep={HUE_KEY_STEP}
-    format={(hue) => `${Math.round(hue)}°`}
-    onChange={(hue) => choose({ ...theme, hue })}
-    onDrag={(hue) => preview({ ...theme, hue })}
-  />
-  <span>Strength</span>
-  <Slider
-    label="Strength"
-    value={theme.intensity}
-    max={1}
-    keyStep={INTENSITY_KEY_STEP}
-    format={(intensity) => `${Math.round(intensity * 100)}%`}
-    onChange={(intensity) => choose({ ...theme, intensity })}
-    onDrag={(intensity) => preview({ ...theme, intensity })}
-  />
+{#snippet theme()}
+  <ThemeSettings />
+{/snippet}
+{#snippet shortcuts()}
+  <ShortcutList />
+{/snippet}
+{#snippet nextcloud()}
+  <NextcloudSettings {onScan} {onChangeFolder} {onSignOut} />
+{/snippet}
+
+<h1 class="library__title">{title}</h1>
+<div class="settings">
+  {#if isListVisible}
+    <nav aria-label="Settings">
+      <ul class="rows">
+        {#each SETTINGS_SECTIONS as id (id)}
+          <li>
+            <a
+              class="row settings__section"
+              href={settingsLink(id)}
+              aria-current={id === shown ? "page" : undefined}
+              onclick={(event) => open(event, id)}
+            >
+              <span class="settings__name">{SECTIONS[id].title}</span>
+            </a>
+          </li>
+        {/each}
+      </ul>
+    </nav>
+  {/if}
+  {#if shown}
+    <section aria-label={SECTIONS[shown].title}>
+      {@render SECTIONS[shown].content()}
+    </section>
+  {/if}
 </div>
