@@ -306,7 +306,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .player > .cover { margin-top: auto; }
 .player__panel { margin-bottom: auto; }
 .player::backdrop { background: transparent; }
-.player__bar { display: flex; justify-content: space-between; align-self: stretch; }
+.player__bar { display: flex; align-self: stretch; }
 .player > .cover { width: var(--player-width); }
 .player__panel { display: grid; gap: var(--space-xs); width: max(var(--player-width), min(100%, 320px)); }
 .player__song { display: grid; gap: var(--space-2xs); min-width: 0; text-align: center; }

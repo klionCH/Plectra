@@ -2,9 +2,8 @@
   import { onMount } from "svelte";
   import { coverUrl, type Album } from "../lib/api";
   import { artistName } from "../lib/artists";
-  import { closeOnBack, overlayClosed } from "../lib/overlay";
+  import { closeOnBack } from "../lib/overlay";
   import type { Player } from "../lib/player.svelte";
-  import { QUEUE_LINK } from "../lib/routes";
   import Cover from "./Cover.svelte";
   import Icon from "./Icon.svelte";
   import SeekBar from "./SeekBar.svelte";
@@ -25,26 +24,10 @@
     dialog.showModal();
     return closeOnBack(() => dialog.close());
   });
-
-  async function showQueue(event: MouseEvent) {
-    event.preventDefault();
-    dialog.close();
-    await overlayClosed();
-    location.hash = QUEUE_LINK;
-  }
 </script>
 
 <dialog class="player glass" aria-label="Player" bind:this={dialog} onclose={onClose}>
   <div class="player__bar">
-    <a
-      class="icon-button"
-      href={QUEUE_LINK}
-      aria-label="Up next"
-      title="Up next"
-      onclick={showQueue}
-    >
-      <Icon name="queue" />
-    </a>
     <button
       type="button"
       class="icon-button"
