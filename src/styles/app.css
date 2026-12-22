@@ -149,7 +149,9 @@ ul { margin: 0; padding: 0; list-style: none; }
 .artist__count { color: var(--color-muted); font-size: var(--text-sm); }
 
 .song { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-md); align-items: center; }
-.song.has-leading { grid-template-columns: 3ch minmax(0, 3fr) minmax(0, 2fr); }
+/* Only albums number their songs. On phones the album header names the artist, so the title gets the room. */
+.song.has-leading { grid-template-columns: 3ch minmax(0, 1fr); }
+.song.has-leading .song__artist { display: none; }
 .song > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .song__leading, .song__artist, .song__time { color: var(--color-muted); font-size: var(--text-sm); }
 .song__time { display: none; text-align: end; }
@@ -165,6 +167,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 @media (min-width: 45rem) {
   .song { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 8ch; }
   .song.has-leading { grid-template-columns: 3ch minmax(0, 3fr) minmax(0, 2fr) 8ch; }
+  .song.has-leading .song__artist { display: block; }
   .song__time { display: block; }
   .album-header { grid-template-columns: 256px minmax(0, 1fr); gap: var(--space-lg); }
   .album-header h1 { font-size: var(--text-2xl); }
