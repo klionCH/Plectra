@@ -1,0 +1,140 @@
+# Publishes a release with the app files whenever something is merged into release.
+# The Android APK is signed with a key that stays on the owner's computer, so it is added by hand.
+name: Release
+
+on:
+  push:
+    branches: [release]
+
+permissions:
+  contents: read
+
+# Two releases at once would fight over the same tag.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "26"
+
+jobs:
+  prepare:
+    name: Tag and draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release-id: ${{ steps.draft.outputs.release-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Every place that names the version must agree, or the files would carry different numbers.
+      - name: Version
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          cargo_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
+          arch_version=$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)
+          if [ "$cargo_version" != "$version" ] || [ "$arch_version" != "$version" ]; then
+            echo "::error::Versions differ: package.json $version, Cargo.toml $cargo_version, PKGBUILD $arch_version. Make them equal, then merge again."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Draft release
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.version.outputs.version }}
+        run: |
+          if gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null | grep -q false; then
+            echo "::error::$TAG is released already. Raise the version in package.json, Cargo.toml and PKGBUILD, then merge again."
+            exit 1
+          fi
+          # A failed earlier run may have left the tag and a draft; both are reused.
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            git tag "$TAG" "$GITHUB_SHA"
+            git push origin "$TAG"
+          fi
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            prerelease=$([ "${TAG#v0.}" != "$TAG" ] && echo --prerelease || true)
+            gh release create "$TAG" --draft --verify-tag --title "Plectra ${TAG#v}" --generate-notes $prerelease
+          fi
+          echo "release-id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$TAG\") | .id")" >> "$GITHUB_OUTPUT"
+
+  arch:
+    name: Arch Linux
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Everything the recipe depends on must be there, as makepkg runs without root rights.
+      - name: Tools
+        run: |
+          pacman -Syu --noconfirm --needed git rust npm github-cli \
+            webkit2gtk-4.1 gtk3 gst-plugins-base gst-plugins-good gst-libav
+      # makepkg refuses to run as root.
+      - name: Package
+        run: |
+          useradd --create-home builder
+          cp -r packaging/arch /home/builder/arch
+          chown -R builder /home/builder/arch
+          su builder -c "cd /home/builder/arch && makepkg --noconfirm"
+      - name: Attach
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "v${{ needs.prepare.outputs.version }}" /home/builder/arch/*.pkg.tar.zst --repo "$GITHUB_REPOSITORY" --clobber
+
+  desktop:
+    name: ${{ matrix.name }}
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            runner: windows-2025
+            args: ""
+          # One app for Intel and Apple processors.
+          - name: macOS
+            runner: macos-15
+            args: --target universal-apple-darwin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.name == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: npm ci
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # action-v1.0.1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          releaseId: ${{ needs.prepare.outputs.release-id }}
+          args: ${{ matrix.args }}
+
+  publish:
+    name: Publish
+    needs: [prepare, arch, desktop]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "v${{ needs.prepare.outputs.version }}" --repo "$GITHUB_REPOSITORY" --draft=false
