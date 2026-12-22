@@ -19,15 +19,18 @@ export interface KeyPress {
   isTyping: boolean;
 }
 
-const SHORTCUTS = new Map<string, Action>([
-  ["Space", "toggle"],
-  ["Command+ArrowRight", "next"],
-  ["Command+ArrowLeft", "previous"],
-  ["Shift+ArrowRight", "forward"],
-  ["Shift+ArrowLeft", "back"],
-  ["Command+ArrowUp", "louder"],
-  ["Command+ArrowDown", "quieter"],
-]);
+/** In the order the settings show them. */
+const COMBINATIONS: Record<Action, string> = {
+  toggle: "Space",
+  next: "Command+ArrowRight",
+  previous: "Command+ArrowLeft",
+  forward: "Shift+ArrowRight",
+  back: "Shift+ArrowLeft",
+  louder: "Command+ArrowUp",
+  quieter: "Command+ArrowDown",
+};
+const ACTIONS_IN_ORDER = Object.keys(COMBINATIONS) as Action[];
+const SHORTCUTS = new Map(ACTIONS_IN_ORDER.map((action) => [COMBINATIONS[action], action]));
 
 /** Holding these keys repeats them. Anything else would flip back and forth. */
 const REPEATABLE = new Set<Action>(["forward", "back", "louder", "quieter"]);
@@ -42,12 +45,38 @@ const ACTIONS: Record<Action, (player: Player) => void> = {
   quieter: (player) => player.changeVolume(-VOLUME_KEY_STEP),
 };
 
+const DESCRIPTIONS: Record<Action, string> = {
+  toggle: "Play or pause",
+  next: "Next song",
+  previous: "Previous song",
+  forward: `Forward ${SEEK_STEP_SECONDS} seconds`,
+  back: `Back ${SEEK_STEP_SECONDS} seconds`,
+  louder: "Louder",
+  quieter: "Quieter",
+};
+
+const KEY_NAMES: Record<string, string> = {
+  Command: COMMAND_KEY,
+  ArrowRight: "Right",
+  ArrowLeft: "Left",
+  ArrowUp: "Up",
+  ArrowDown: "Down",
+};
+
+/** How people read a combination, e.g. "Ctrl+Right". */
+const readable = (combination: string): string =>
+  combination
+    .split("+")
+    .map((key) => KEY_NAMES[key] ?? key)
+    .join("+");
+
 /** The keys to show next to a button, so people can find the shortcut. */
-export const SHORTCUT_NAMES = {
-  toggle: "Space",
-  next: `${COMMAND_KEY}+Right`,
-  previous: `${COMMAND_KEY}+Left`,
-} satisfies Partial<Record<Action, string>>;
+export const keysFor = (action: Action): string => readable(COMBINATIONS[action]);
+
+export const ALL_SHORTCUTS = ACTIONS_IN_ORDER.map((action) => ({
+  keys: keysFor(action),
+  description: DESCRIPTIONS[action],
+}));
 
 export function shortcutFor(press: KeyPress): Action | undefined {
   if (press.isTyping) return undefined;

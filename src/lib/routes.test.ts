@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { albumLink, artistLink, parseRoute, playlistLink, searchLink } from "./routes.ts";
+import {
+  albumLink,
+  artistLink,
+  parseRoute,
+  playlistLink,
+  searchLink,
+  settingsLink,
+} from "./routes.ts";
 
 test("an empty address shows the albums", () => {
   assert.deepEqual(parseRoute(""), { page: "albums" });
@@ -27,4 +34,12 @@ test("an empty search is a search", () => {
 test("a playlist with an unusual name survives the address", () => {
   const file = "50% / größe #1 🎵.m3u8";
   assert.deepEqual(parseRoute(playlistLink(file)), { page: "playlist", file });
+});
+
+test("a settings link leads to its section", () => {
+  assert.deepEqual(parseRoute(settingsLink("shortcuts")), { page: "settings", section: "shortcuts" });
+});
+
+test("an unknown settings section shows the list of sections", () => {
+  assert.deepEqual(parseRoute("#/settings/nonsense"), { page: "settings" });
 });

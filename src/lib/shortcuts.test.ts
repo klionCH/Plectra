@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Player } from "./player.svelte";
-import { followShortcuts, shortcutFor, type KeyPress } from "./shortcuts.ts";
+import { ALL_SHORTCUTS, followShortcuts, keysFor, shortcutFor, type KeyPress } from "./shortcuts.ts";
 
 // Node has no DOM. Nothing in these tests is an element, so an empty class is enough.
 globalThis.HTMLElement ??= class {} as typeof HTMLElement;
@@ -89,4 +89,12 @@ test("a key that a control already used is left to it", () => {
   event.preventDefault();
   page.dispatchEvent(event);
   assert.equal(player.toggles, 0);
+});
+
+test("the keys of a shortcut read as words", () => {
+  assert.equal(keysFor("back"), "Shift+Left");
+});
+
+test("the list names every shortcut", () => {
+  assert.equal(ALL_SHORTCUTS.length, 7);
 });

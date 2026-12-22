@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Player, Repeat } from "../lib/player.svelte";
-  import { SHORTCUT_NAMES } from "../lib/shortcuts";
+  import { keysFor } from "../lib/shortcuts";
   import Icon from "./Icon.svelte";
   import PlayButton from "./PlayButton.svelte";
 
@@ -28,7 +28,7 @@
     type="button"
     class="icon-button transport__extra"
     aria-label="Previous song"
-    title={`Previous song (${SHORTCUT_NAMES.previous})`}
+    title={`Previous song (${keysFor("previous")})`}
     disabled={!player.song}
     onclick={() => player.previous()}
   >
@@ -39,7 +39,7 @@
     type="button"
     class="icon-button"
     aria-label="Next song"
-    title={`Next song (${SHORTCUT_NAMES.next})`}
+    title={`Next song (${keysFor("next")})`}
     disabled={!player.hasNext}
     onclick={() => player.next()}
   >

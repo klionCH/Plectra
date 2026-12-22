@@ -237,7 +237,7 @@
   {#if route.page === "queue"}
     <Queue {player} />
   {:else if route.page === "settings"}
-    <Settings />
+    <Settings section={route.section} />
   {:else if route.page === "playlists"}
     <h1 class="visually-hidden">Playlists</h1>
     <button
