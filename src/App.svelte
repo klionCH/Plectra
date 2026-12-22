@@ -11,7 +11,7 @@
   import LibraryScreen from "./screens/Library.svelte";
   import SignIn from "./screens/SignIn.svelte";
 
-  const player = new Player(new Audio());
+  const player = new Player(new Audio(), new Audio());
   followSystemButtons(player);
   followShortcuts(window, player);
 
