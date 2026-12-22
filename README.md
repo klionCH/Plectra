@@ -4,7 +4,7 @@
 
 A music player for the songs in your own Nextcloud.
 
-I keep my music on my Nextcloud at home, but using the Nextcloud music app is trash. So I built my own player. Plectra connects to your Nextcloud, reads the music folder you choose and turns it into a proper library with albums, artists, covers and playlists.
+I keep my music on my Nextcloud, but using the Nextcloud music app is trash. So I built my own player. Plectra connects to your Nextcloud, reads the music folder you choose and turns it into a proper library with albums, artists, covers and playlists.
 
 Songs stream straight from your server, and playlists are saved there as ordinary `.m3u8` files.
 
