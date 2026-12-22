@@ -28,7 +28,7 @@
   <div class="sheet__content">
     <h2 id="sheet-title" class="sheet__title">{title}</h2>
     {@render children()}
-    <button type="button" class="button" onclick={() => dialog.close()}>Cancel</button>
+    <button type="button" class="button button--secondary" onclick={() => dialog.close()}>Cancel</button>
     <p class="sheet__problem" role="alert">{problem}</p>
   </div>
 </dialog>

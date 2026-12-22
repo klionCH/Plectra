@@ -29,8 +29,20 @@ ul { margin: 0; padding: 0; list-style: none; }
   color: var(--color-ink);
   cursor: pointer;
 }
-.button { padding: var(--space-xs) var(--space-lg); border: var(--rule-hair) solid var(--color-ink-2); }
+/* One primary button per screen, for its main task. Every other button is secondary. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-xs) var(--space-lg);
+  border: var(--rule-hair) solid transparent;
+  text-align: center;
+  text-decoration: none;
+}
 .button--primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
+.button--secondary { border-color: var(--color-ink-2); }
+/* A row of buttons, primary first. */
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); padding: 0 var(--space-md) var(--space-lg); }
 .icon-button { display: grid; place-items: center; width: var(--target); padding: 0; }
 .toggle { color: var(--color-muted); }
 .toggle[aria-pressed="true"] { color: var(--color-accent); }
@@ -40,8 +52,10 @@ ul { margin: 0; padding: 0; list-style: none; }
 .row:focus-visible, .mini__song:focus-visible { outline-offset: -2px; }
 :disabled { opacity: 0.55; cursor: not-allowed; }
 @media (hover: hover) {
-  .button:hover:enabled, .icon-button:hover:not(:disabled), .row:hover:enabled, .mini__song:hover:enabled { background: var(--color-paper-3); }
-  .button--primary:hover:enabled, .icon-button--primary:hover:enabled { background: var(--color-ink); }
+  .icon-button:hover:not(:disabled), .row:hover:enabled, .mini__song:hover:enabled { background: var(--color-paper-3); }
+  .button--primary:hover:enabled { border-color: var(--color-ink); background: var(--color-ink); }
+  .button--secondary:hover:enabled { border-color: var(--color-ink); background: var(--color-paper-3); }
+  .icon-button--primary:hover:enabled { background: var(--color-ink); }
 }
 .button:active:enabled, .icon-button:active:enabled { transform: translateY(1px); }
 
@@ -166,7 +180,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 .song-menu:popover-open { display: grid; }
 
 /* Playlists */
-.playlists__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); padding: 0 var(--space-md) var(--space-lg); }
 .playlist { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-md); align-items: center; text-decoration: none; }
 .playlist__count, .album-header__count { color: var(--color-muted); font-size: var(--text-sm); }
 
