@@ -6,7 +6,7 @@
   let { playlists }: { playlists: Playlist[] } = $props();
 </script>
 
-<ul class="rows">
+<ul class="rows rows--inset">
   {#each playlists as playlist (playlist.file)}
     <li>
       <a class="row playlist" href={playlistLink(playlist.file)}>

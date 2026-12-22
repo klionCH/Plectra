@@ -126,6 +126,9 @@ ul { margin: 0; padding: 0; list-style: none; }
 .album__artist { color: var(--color-muted); font-size: var(--text-sm); }
 
 .rows { border-top: var(--rule-hair) solid var(--color-rule); }
+/* Lines up with the page's own edge, like the buttons above it. */
+.rows--inset { margin-inline: var(--space-md); }
+.rows--inset .row { padding-inline: 0; }
 .rows > li { content-visibility: auto; contain-intrinsic-block-size: auto var(--target); border-bottom: var(--rule-hair) solid var(--color-rule); }
 
 .artist { display: grid; grid-template-columns: var(--target) minmax(0, 1fr) auto; gap: var(--space-md); align-items: center; text-decoration: none; }
