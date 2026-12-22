@@ -14,12 +14,29 @@
     shortcuts: { title: "Shortcuts", content: ShortcutList },
   };
 
-  let { section }: { section?: SettingsSection } = $props();
+  let {
+    section,
+    onSwitch,
+  }: {
+    section?: SettingsSection;
+    /** Shows another address without adding a step for the back button. */
+    onSwitch: (hash: string) => void;
+  } = $props();
 
   const isWide = new MediaQuery(WIDE_WINDOW);
   const shown = $derived(section ?? (isWide.current ? FIRST_SECTION : undefined));
   const isListVisible = $derived(isWide.current || !shown);
   const title = $derived(shown && !isListVisible ? SECTIONS[shown].title : "Settings");
+
+  /**
+   * Going from one section to another is not a step of its own, so the back button leaves the
+   * settings. Only opening a section from the list on a phone is a step, to return to the list.
+   */
+  function open(event: MouseEvent, id: SettingsSection) {
+    if (!shown) return;
+    event.preventDefault();
+    onSwitch(settingsLink(id));
+  }
 </script>
 
 <h1 class="library__title">{title}</h1>
@@ -33,6 +50,7 @@
               class="row settings__section"
               href={settingsLink(id)}
               aria-current={id === shown ? "page" : undefined}
+              onclick={(event) => open(event, id)}
             >
               <span class="settings__name">{SECTIONS[id].title}</span>
             </a>

@@ -237,7 +237,7 @@
   {#if route.page === "queue"}
     <Queue {player} />
   {:else if route.page === "settings"}
-    <Settings section={route.section} />
+    <Settings section={route.section} onSwitch={(hash) => router.replace(hash)} />
   {:else if route.page === "playlists"}
     <h1 class="visually-hidden">Playlists</h1>
     <button
