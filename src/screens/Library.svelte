@@ -240,6 +240,8 @@
   {:else if route.page === "settings"}
     <Settings
       section={route.section}
+      songTotal={library.songs.length}
+      isScanning={library.isScanning}
       onSwitch={(hash) => router.replace(hash)}
       onScan={scan}
       {onChangeFolder}

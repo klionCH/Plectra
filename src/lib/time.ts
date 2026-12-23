@@ -12,3 +12,14 @@ export function formatTime(totalSeconds: number): string {
   if (hours === 0) return `${totalMinutes}:${twoDigits(seconds)}`;
   return `${hours}:${twoDigits(totalMinutes % MINUTES_PER_HOUR)}:${twoDigits(seconds)}`;
 }
+
+/** "today at 14:02", "yesterday at 9:15" or "on 3 December 2026", in the local time zone. */
+export function describeDay(time: Date, now: Date): string {
+  const clock = `${time.getHours()}:${twoDigits(time.getMinutes())}`;
+  if (isSameDay(time, now)) return `today at ${clock}`;
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (isSameDay(time, yesterday)) return `yesterday at ${clock}`;
+  return `on ${time.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`;
+}
+
+const isSameDay = (one: Date, other: Date) => one.toDateString() === other.toDateString();
