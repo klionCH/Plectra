@@ -371,8 +371,13 @@ ul { margin: 0; padding: 0; list-style: none; }
 /* Lyrics take the place of the cover, so the controls stay where they are. */
 .player > .lyrics { margin-top: auto; }
 .lyrics { position: relative; width: var(--player-width); aspect-ratio: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-md) 0; }
-.lyrics__lines { display: grid; gap: var(--space-xs); margin: 0; padding: 0; list-style: none; }
-.lyrics__line { position: relative; min-height: 1lh; padding-inline-start: 2ch; color: var(--color-muted); transition: color var(--dur-short) var(--ease-out); }
+.lyrics__lines { display: grid; margin: 0; padding: 0; list-style: none; }
+/* Each timed line jumps to its place in the song. */
+.lyrics__line { position: relative; width: 100%; min-height: var(--target); padding: var(--space-xs) 0 var(--space-xs) 2ch; border: 0; background: transparent; color: var(--color-muted); font: inherit; text-align: start; cursor: pointer; transition: color var(--dur-short) var(--ease-out); }
+.lyrics__line:focus-visible { outline-offset: -2px; }
 .lyrics__line[aria-current] { color: var(--color-ink); }
 .lyrics__line[aria-current]::before { content: ">"; position: absolute; left: 0; color: var(--color-accent); }
+@media (hover: hover) {
+  .lyrics__line:hover:not([aria-current]) { color: var(--color-ink-2); }
+}
 .lyrics__text { max-width: none; color: var(--color-ink-2); white-space: pre-line; }

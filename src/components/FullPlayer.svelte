@@ -73,7 +73,7 @@
   </div>
   {#if player.song}
     {#if isShowingLyrics && hasLyrics}
-      <LyricsView {lyrics} seconds={player.elapsed} />
+      <LyricsView {lyrics} seconds={player.elapsed} onSeek={(seconds) => player.seek(seconds)} />
     {:else}
       <Cover url={coverUrl(streamUrl, player.song.albumId)} title={player.song.title} />
     {/if}

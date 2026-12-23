@@ -3,7 +3,11 @@
   import type { Lyrics } from "../lib/api";
   import { currentLineIndex } from "../lib/lyrics";
 
-  let { lyrics, seconds }: { lyrics: Lyrics; seconds: number } = $props();
+  let {
+    lyrics,
+    seconds,
+    onSeek,
+  }: { lyrics: Lyrics; seconds: number; onSeek: (seconds: number) => void } = $props();
 
   const reducedMotion = new MediaQuery("prefers-reduced-motion: reduce");
   let box: HTMLElement;
@@ -25,8 +29,15 @@
   {#if lyrics.kind === "timed"}
     <ol class="lyrics__lines">
       {#each lyrics.lines as line, index (index)}
-        <li class="lyrics__line" aria-current={index === current ? "true" : undefined}>
-          {line.text}
+        <li>
+          <button
+            type="button"
+            class="lyrics__line"
+            aria-current={index === current ? "true" : undefined}
+            onclick={() => onSeek(line.seconds)}
+          >
+            {line.text}
+          </button>
         </li>
       {/each}
     </ol>
