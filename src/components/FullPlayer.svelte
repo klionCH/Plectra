@@ -6,6 +6,7 @@
   import type { Player } from "../lib/player.svelte";
   import Cover from "./Cover.svelte";
   import Icon from "./Icon.svelte";
+  import LyricsStrip from "./LyricsStrip.svelte";
   import LyricsView from "./LyricsView.svelte";
   import SeekBar from "./SeekBar.svelte";
   import Transport from "./Transport.svelte";
@@ -83,6 +84,7 @@
         <p class="player__line">{artistName(player.song)}</p>
         <p class="player__line player__album">{album?.title ?? ""}</p>
       </div>
+      <LyricsStrip {lyrics} seconds={player.elapsed} isHidden={isShowingLyrics} />
       <SeekBar {player} />
       <Transport {player} />
       <VolumeControl {player} />

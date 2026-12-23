@@ -352,7 +352,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   overflow: hidden auto;
 }
 /* One column in the middle. The cover takes the height that the controls leave free. */
-.player[open] { --player-controls: 480px; --player-width: min(100%, 480px, max(100dvh - var(--player-controls), 80px)); display: flex; flex-direction: column; align-items: center; gap: var(--space-lg); }
+.player[open] { --player-controls: 568px; --player-width: min(100%, 480px, max(100dvh - var(--player-controls), 80px)); display: flex; flex-direction: column; align-items: center; gap: var(--space-lg); }
 .player > * { flex: none; }
 .player > .cover { margin-top: auto; }
 .player__panel { margin-bottom: auto; }
@@ -384,4 +384,10 @@ ul { margin: 0; padding: 0; list-style: none; }
 @media (hover: hover) {
   .lyrics__line:hover:not([aria-current]) { color: var(--color-ink-2); opacity: 1; }
 }
+/* Three lines of timed lyrics under the song: the one before, the one being sung and the next. */
+.lyrics-strip { display: grid; grid-template-rows: repeat(3, 1lh); gap: var(--space-2xs); padding-block: var(--space-xs); color: var(--color-muted); font-size: var(--text-sm); text-align: center; }
+.lyrics-strip.is-hidden { visibility: hidden; }
+.lyrics-strip__line { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: lyrics-strip-in var(--dur-long) var(--ease-out); }
+.lyrics-strip__current { color: var(--color-ink); }
+@keyframes lyrics-strip-in { from { opacity: 0; transform: translateY(var(--space-xs)); } }
 .lyrics__text { max-width: none; color: var(--color-ink-2); white-space: pre-line; }
