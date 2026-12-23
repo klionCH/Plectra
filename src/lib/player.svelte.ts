@@ -1,8 +1,10 @@
+import { untrack } from "svelte";
 import { prepareSong, songUrl, type Song } from "./api";
 import { songToLoadAhead } from "./load-ahead";
 import { jumpTarget, nextPosition } from "./playback-clock";
+import type { Playback } from "./resume";
 import * as queues from "./queue";
-import type { Queue } from "./queue";
+import type { Queue, Repeat } from "./queue";
 import { loadVolume, loudness, nudged, saveVolume } from "./volume";
 
 /** Later than this, "previous" starts the song again instead of leaving it. */
@@ -12,7 +14,6 @@ const PREPARE_NEXT_AFTER_SECONDS = 5;
 const PLAYBACK_FAILED = "This song can’t be played. Check your connection or choose another song.";
 const NOTHING: Queue<Song> = queues.EMPTY;
 
-export type Repeat = "off" | "all" | "one";
 const AFTER_REPEAT: Record<Repeat, Repeat> = { off: "all", all: "one", one: "off" };
 
 /**
@@ -33,6 +34,8 @@ export class Player {
   #preparedKey: number | null = null;
   #standbyKey: number | null = null;
   #isWaitingForData = false;
+  /** False after a restart, until play is pressed: nothing is downloaded before that. */
+  #isLoaded = false;
   #frame = 0;
   /** The element that plays. */
   #audio: HTMLAudioElement;
@@ -48,6 +51,12 @@ export class Player {
     queues.hasNext(this.#queue) || (this.repeat === "all" && this.song !== undefined),
   );
   readonly duration = $derived(this.#duration || this.song?.seconds || 0);
+
+  /** What it takes to continue later. Reading it does not follow the position. */
+  get playback(): Playback {
+    const seconds = untrack(() => this.elapsed);
+    return { queue: this.#queue, seconds, repeat: this.repeat, isShuffled: this.isShuffled };
+  }
 
   constructor(audio: HTMLAudioElement, standby: HTMLAudioElement) {
     this.#audio = audio;
@@ -85,7 +94,18 @@ export class Player {
 
   play() {
     if (this.error) this.#start(this.#queue);
+    else if (!this.#isLoaded) this.#start(this.#queue, this.elapsed);
     else if (this.song) this.#play();
+  }
+
+  /** Shows a saved playback, paused. Play continues where it stopped. */
+  resume(playback: Playback, streamUrl: string) {
+    this.stop();
+    this.#streamUrl = streamUrl;
+    this.#queue = playback.queue;
+    this.repeat = playback.repeat;
+    this.isShuffled = playback.isShuffled;
+    this.elapsed = playback.seconds;
   }
 
   pause() {
@@ -146,6 +166,7 @@ export class Player {
 
   stop() {
     this.#queue = NOTHING;
+    this.#isLoaded = false;
     this.#reset();
     this.#forgetStandby();
     this.#audio.pause();
@@ -183,14 +204,18 @@ export class Player {
     else this.next();
   }
 
-  #start(queue: Queue<Song>) {
+  /** A media fragment like `#t=42.5` lets the song start at that second. */
+  #start(queue: Queue<Song>, fromSeconds = 0) {
     this.#queue = queue;
     this.#preparedKey = null;
     // A new queue numbers its songs anew, so the loaded song could be mistaken for another.
     this.#forgetStandby();
     this.#reset();
     if (!this.song) return;
-    this.#audio.src = songUrl(this.#streamUrl, this.song.id);
+    const url = songUrl(this.#streamUrl, this.song.id);
+    this.#audio.src = fromSeconds > 0 ? `${url}#t=${fromSeconds}` : url;
+    this.elapsed = fromSeconds;
+    this.#isLoaded = true;
     this.#play();
   }
 

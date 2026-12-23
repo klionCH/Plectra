@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { Player, Repeat } from "../lib/player.svelte";
+  import type { Player } from "../lib/player.svelte";
+  import type { Repeat } from "../lib/queue";
   import { keysFor } from "../lib/shortcuts";
   import Icon from "./Icon.svelte";
   import PlayButton from "./PlayButton.svelte";
