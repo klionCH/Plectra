@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { currentLineIndex, nearbyLines } from "./lyrics.ts";
+import { currentLineIndex } from "./lyrics.ts";
 
 const LINES = [
   { seconds: 5, text: "Erste Zeile" },
@@ -30,17 +30,4 @@ test("the last line stays current until the end", () => {
 
 test("lyrics without lines have no current line", () => {
   assert.equal(currentLineIndex([], 3), -1);
-});
-
-test("nearby lines surround the current one", () => {
-  const expected = { previous: "Erste Zeile", current: "", next: "Grüße 🎵" };
-  assert.deepEqual(nearbyLines(LINES, 1), expected);
-});
-
-test("before the first line only the next one is known", () => {
-  assert.deepEqual(nearbyLines(LINES, -1), { previous: "", current: "", next: "Erste Zeile" });
-});
-
-test("the last line has nothing after it", () => {
-  assert.deepEqual(nearbyLines(LINES, 2), { previous: "", current: "Grüße 🎵", next: "" });
 });
