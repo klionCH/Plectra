@@ -4,12 +4,12 @@ use serde::{Deserialize, Serialize};
 
 #[cfg(target_os = "android")]
 pub use android::{plugin, system_accent};
+#[cfg(target_os = "linux")]
+pub use linux::system_accent;
 #[cfg(target_os = "macos")]
 pub use macos::system_accent;
 #[cfg(target_os = "ios")]
 pub use none::system_accent;
-#[cfg(target_os = "linux")]
-pub use portal::system_accent;
 #[cfg(target_os = "windows")]
 pub use win::system_accent;
 
@@ -40,17 +40,22 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     tauri::plugin::Builder::new("accent").build()
 }
 
-/// Asks the desktop portal, which KDE Plasma 6 and GNOME 47 answer. Other desktops have no accent.
+/// Asks the desktop portal, which KDE Plasma 6 and GNOME 47 answer. Without an answer, it takes
+/// the accent of the GTK theme, which tools that take colors from the wallpaper write on desktops
+/// such as Hyprland.
 #[cfg(target_os = "linux")]
-mod portal {
-    use std::time::Duration;
+mod linux {
+    use std::{io::ErrorKind, path::Path, time::Duration};
 
     use plectra_core::{Error, Result};
-    use tauri::AppHandle;
+    use tauri::{AppHandle, Manager};
     use zbus::{Connection, zvariant::OwnedValue};
 
     use super::Rgb;
 
+    /// The newer GTK first, as its theme is the one more likely kept up to date.
+    const GTK_THEMES: [&str; 2] = ["gtk-4.0/gtk.css", "gtk-3.0/gtk.css"];
+    const GTK_ACCENT: &str = "@define-color accent_color";
     const ANSWER_TIMEOUT: Duration = Duration::from_secs(2);
     /// Errors that only mean the desktop does not tell its accent color.
     const NOT_OFFERED: [&str; 3] = [
@@ -59,13 +64,20 @@ mod portal {
         "org.freedesktop.DBus.Error.UnknownMethod",
     ];
 
-    pub async fn system_accent(_app: &AppHandle) -> Result<Option<Rgb>> {
-        tokio::time::timeout(ANSWER_TIMEOUT, read_accent())
+    pub async fn system_accent(app: &AppHandle) -> Result<Option<Rgb>> {
+        match portal_accent().await? {
+            Some(accent) => Ok(Some(accent)),
+            None => gtk_accent(app).await,
+        }
+    }
+
+    async fn portal_accent() -> Result<Option<Rgb>> {
+        tokio::time::timeout(ANSWER_TIMEOUT, read_portal_accent())
             .await
             .map_err(|cause| Error::Internal(cause.into()))?
     }
 
-    async fn read_accent() -> Result<Option<Rgb>> {
+    async fn read_portal_accent() -> Result<Option<Rgb>> {
         let connection = Connection::session().await.map_err(internal)?;
         let reply = connection
             .call_method(
@@ -89,8 +101,74 @@ mod portal {
         }
     }
 
+    async fn gtk_accent(app: &AppHandle) -> Result<Option<Rgb>> {
+        let config = app.path().config_dir().map_err(internal)?;
+        for theme in GTK_THEMES {
+            if let Some(accent) =
+                read_theme(&config.join(theme)).await?.as_deref().and_then(accent_in)
+            {
+                return Ok(Some(accent));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Most people have no theme file of their own.
+    async fn read_theme(path: &Path) -> Result<Option<String>> {
+        match tokio::fs::read_to_string(path).await {
+            Ok(css) => Ok(Some(css)),
+            Err(cause) if cause.kind() == ErrorKind::NotFound => Ok(None),
+            Err(cause) => Err(Error::Storage(cause.into())),
+        }
+    }
+
+    /// Only a color written as `#rrggbb` counts. Names and references to other colors are left out.
+    fn accent_in(css: &str) -> Option<Rgb> {
+        let value = css.lines().find_map(|line| line.trim().strip_prefix(GTK_ACCENT))?;
+        let hex = value.trim().trim_end_matches(';').trim().strip_prefix('#')?;
+        if hex.len() != 6 {
+            return None;
+        }
+        let part = |at: usize| u8::from_str_radix(hex.get(at..at + 2)?, 16).ok();
+        Some(Rgb { red: part(0)?, green: part(2)?, blue: part(4)? })
+    }
+
     fn internal(cause: impl std::error::Error + Send + Sync + 'static) -> Error {
         Error::Internal(cause.into())
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn the_gtk_accent_is_read_from_its_line() {
+            let css =
+                "@define-color window_bg_color #121413;\n@define-color accent_color #e1fbf3;\n";
+
+            assert_eq!(accent_in(css), Some(Rgb { red: 0xe1, green: 0xfb, blue: 0xf3 }));
+        }
+
+        #[test]
+        fn a_gtk_accent_named_after_another_color_is_left_out() {
+            let css = "@define-color accent_color @blue_3;";
+
+            assert_eq!(accent_in(css), None);
+        }
+
+        #[test]
+        fn a_theme_without_an_accent_has_none() {
+            let css = "@define-color window_bg_color #121413;";
+
+            assert_eq!(accent_in(css), None);
+        }
+
+        #[test]
+        fn a_short_hex_accent_is_left_out() {
+            let css = "@define-color accent_color #abc;";
+
+            assert_eq!(accent_in(css), None);
+        }
     }
 }
 
