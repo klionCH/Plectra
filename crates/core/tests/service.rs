@@ -2,8 +2,8 @@ mod support;
 
 use std::{io::Cursor, sync::Arc, time::Duration};
 
-use plectra_core::{Error, LibraryState, MusicService, ScanSummary, Song};
-use support::{MemoryKeychain, MockNextcloud, flac, flac_with_cover};
+use plectra_core::{Error, LibraryState, MusicService, NextcloudSettings, ScanSummary, Song};
+use support::{LOGIN_NAME, MemoryKeychain, MockNextcloud, flac, flac_with_cover};
 use tempfile::TempDir;
 
 struct App {
@@ -72,6 +72,10 @@ impl App {
         self.nextcloud.put("Music/Album/a.flac", content);
         self.scan().await;
         self.songs()[0].id
+    }
+
+    fn settings(&self) -> NextcloudSettings {
+        self.service.nextcloud_settings().unwrap()
     }
 
     async fn cover(&self, song: i64) -> reqwest::Response {
@@ -376,6 +380,66 @@ async fn choosing_another_folder_replaces_the_library() {
     app.service.choose_folder("Other").await.unwrap();
     app.scan().await;
     assert_eq!(app.titles(), ["B"]);
+}
+
+#[tokio::test]
+async fn settings_name_the_signed_in_account() {
+    let app = App::signed_in().await;
+    assert_eq!(app.settings().login_name, LOGIN_NAME);
+}
+
+#[tokio::test]
+async fn settings_name_the_music_folder() {
+    let app = App::ready().await;
+    assert_eq!(app.settings().music_folder.as_deref(), Some("Music"));
+}
+
+#[tokio::test]
+async fn new_account_scans_on_open() {
+    let app = App::signed_in().await;
+    assert!(app.settings().scan_on_open);
+}
+
+#[tokio::test]
+async fn turning_off_scan_on_open_survives_a_restart() {
+    let app = App::signed_in().await;
+    app.service.set_scan_on_open(false).unwrap();
+    let restarted = app.restarted().await;
+    assert!(!restarted.nextcloud_settings().unwrap().scan_on_open);
+}
+
+#[tokio::test]
+async fn unscanned_library_has_no_last_scan() {
+    let app = App::ready().await;
+    assert_eq!(app.settings().last_scan, None);
+}
+
+#[tokio::test]
+async fn finished_scan_is_remembered() {
+    let app = App::ready().await;
+    app.nextcloud.put("Music/a.flac", titled("A"));
+    app.scan().await;
+    assert!(app.settings().last_scan.is_some());
+}
+
+#[tokio::test]
+async fn failed_scan_keeps_the_last_scan() {
+    let app = App::ready().await;
+    app.nextcloud.put("Music/a.flac", titled("A"));
+    app.scan().await;
+    let last_scan = app.settings().last_scan;
+    app.nextcloud.turn_off();
+    app.service.scan(|_| {}).await.unwrap_err();
+    assert_eq!(app.settings().last_scan, last_scan);
+}
+
+#[tokio::test]
+async fn choosing_another_folder_forgets_the_last_scan() {
+    let app = App::ready().await;
+    app.nextcloud.put("Music/a.flac", titled("A"));
+    app.scan().await;
+    app.service.choose_folder("Other").await.unwrap();
+    assert_eq!(app.settings().last_scan, None);
 }
 
 #[tokio::test]

@@ -18,7 +18,7 @@
   --font-display: "Martian Mono Variable", ui-monospace, monospace; --font-body: var(--font-display); --font-outlier: var(--font-display);
   --radius-card: 0; --radius-pill: 0; --rule-hair: 1px; --shadow-card: none;
   --tracking-display: -0.02em; --display-weight: 500; --stretch-display: 112.5%; --stretch-body: 87.5%;
-  --target: 48px; --icon: 24px; --column-narrow: 416px; --column-side: 256px; --column-list: 1120px; --mini-player: 80px;
+  --target: 48px; --icon: 24px; --column-narrow: 416px; --column-side: 256px; --control-width: 112px; --column-list: 1120px; --mini-player: 80px;
   --color-veil: color-mix(in oklab, var(--color-paper) 55%, transparent);
   --color-scrim: color-mix(in oklab, var(--color-paper) 70%, transparent);
   --dots: color-mix(in oklab, var(--color-rule-2) 35%, transparent); --dot-spacing: var(--space-lg);

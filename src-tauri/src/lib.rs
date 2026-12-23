@@ -25,6 +25,8 @@ pub fn run() {
             commands::sign_out,
             commands::list_folders,
             commands::choose_folder,
+            commands::nextcloud_settings,
+            commands::set_scan_on_open,
             commands::library,
             commands::prepare_song,
             commands::scan,

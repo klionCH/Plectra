@@ -43,6 +43,15 @@ export type LibraryState =
   | { step: "needsFolder" }
   | { step: "ready"; streamUrl: string };
 
+/** `lastScan` is in milliseconds since 1970, like `Date.now()`. */
+export type NextcloudSettings = {
+  server: string;
+  loginName: string;
+  musicFolder: string | null;
+  scanOnOpen: boolean;
+  lastScan: number | null;
+};
+
 export type ScanProgress = { done: number; total: number };
 export type ScanSummary = { updated: number; removed: number; skipped: number };
 
@@ -73,6 +82,9 @@ export const signOut = () => call<void>("sign_out");
 /** Paths are relative to the user's Nextcloud. The empty path is everything. */
 export const listFolders = (path: string) => call<string[]>("list_folders", { path });
 export const chooseFolder = (path: string) => call<void>("choose_folder", { path });
+
+export const nextcloudSettings = () => call<NextcloudSettings>("nextcloud_settings");
+export const setScanOnOpen = (scanOnOpen: boolean) => call<void>("set_scan_on_open", { scanOnOpen });
 
 export const libraryContent = () => call<LibraryContent>("library");
 

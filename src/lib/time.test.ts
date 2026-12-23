@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatTime } from "./time.ts";
+import { describeDay, formatTime } from "./time.ts";
 
 test("seconds are padded", () => {
   assert.equal(formatTime(65.9), "1:05");
@@ -8,4 +8,23 @@ test("seconds are padded", () => {
 
 test("long recordings show hours", () => {
   assert.equal(formatTime(3725), "1:02:05");
+});
+
+const NOW = new Date(2026, 11, 23, 15, 30);
+
+test("time from today shows the clock", () => {
+  assert.equal(describeDay(new Date(2026, 11, 23, 14, 2), NOW), "today at 14:02");
+});
+
+test("time from yesterday says so", () => {
+  assert.equal(describeDay(new Date(2026, 11, 22, 9, 5), NOW), "yesterday at 9:05");
+});
+
+test("yesterday reaches across the new year", () => {
+  const newYear = new Date(2027, 0, 1, 8, 0);
+  assert.equal(describeDay(new Date(2026, 11, 31, 23, 59), newYear), "yesterday at 23:59");
+});
+
+test("older time shows the date", () => {
+  assert.equal(describeDay(new Date(2026, 10, 3, 9, 5), NOW), "on 3 November 2026");
 });

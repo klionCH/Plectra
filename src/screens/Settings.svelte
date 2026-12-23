@@ -12,12 +12,16 @@
 
   let {
     section,
+    songTotal,
+    isScanning,
     onSwitch,
     onScan,
     onChangeFolder,
     onSignOut,
   }: {
     section?: SettingsSection;
+    songTotal: number;
+    isScanning: boolean;
     /** Shows another address without adding a step for the back button. */
     onSwitch: (hash: string) => void;
     onScan: () => void;
@@ -54,7 +58,7 @@
   <ShortcutList />
 {/snippet}
 {#snippet nextcloud()}
-  <NextcloudSettings {onScan} {onChangeFolder} {onSignOut} />
+  <NextcloudSettings {songTotal} {isScanning} {onScan} {onChangeFolder} {onSignOut} />
 {/snippet}
 
 <h1 class="library__title">{title}</h1>
