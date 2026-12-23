@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import type { Lyrics } from "../lib/api";
   import { glideTo } from "../lib/glide";
@@ -15,17 +16,41 @@
 
   const reducedMotion = new MediaQuery("prefers-reduced-motion: reduce");
   let box: HTMLElement;
+  let stopGlide = () => {};
 
   const current = $derived(lyrics.kind === "timed" ? currentLineIndex(lyrics.lines, seconds) : -1);
 
-  // Keeps the line being sung in the middle of the box.
   $effect(() => {
-    const line = box.querySelector<HTMLElement>("[aria-current]");
-    if (current < 0 || !line) return;
-    const top = line.offsetTop - (box.clientHeight - line.offsetHeight) / 2;
-    if (reducedMotion.current) box.scrollTop = top;
-    else return glideTo(box, top, GLIDE_MS);
+    if (current >= 0) follow(!reducedMotion.current);
   });
+
+  // The box grows and shrinks with the player. The line being sung moves along with it.
+  onMount(() => {
+    const observer = new ResizeObserver(() => follow(false));
+    observer.observe(box);
+    return () => {
+      observer.disconnect();
+      stopGlide();
+    };
+  });
+
+  function follow(isGliding: boolean) {
+    const line = box.querySelector<HTMLElement>("[aria-current]");
+    if (!line) return;
+    stopGlide();
+    const top = targetTop(line);
+    if (isGliding) stopGlide = glideTo(box, top, GLIDE_MS);
+    else box.scrollTop = top;
+  }
+
+  /**
+   * Small lyrics show the line being sung at the top, large ones in the middle. The player's
+   * --expanded runs from 0 to 1 while it changes between the two.
+   */
+  function targetTop(line: HTMLElement): number {
+    const expanded = Number(getComputedStyle(box).getPropertyValue("--expanded")) || 0;
+    return line.offsetTop - (expanded * (box.clientHeight - line.offsetHeight)) / 2;
+  }
 </script>
 
 <!-- Focusable, so the keyboard can scroll long lyrics too. -->
