@@ -16,13 +16,22 @@ tauri-build = { version = "2", features = [] }
 plectra-core = { path = "../crates/core" }
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
-tokio = { version = "1", features = ["sync"] }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["fs", "sync", "time"] }
 
 [target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows", target_os = "ios"))'.dependencies]
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = "5"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSColor", "NSColorSpace", "objc2-core-foundation"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = ["UI_ViewManagement"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.22"
 ndk-context = "0.1"
 rustls-platform-verifier = "0.7"
-serde = { version = "1", features = ["derive"] }

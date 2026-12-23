@@ -15,6 +15,7 @@
   import type { Album, Playlist, PlaylistEntry, Song } from "../lib/api";
   import { artistName, groupByArtist } from "../lib/artists";
   import { messageFor, wasCancelled } from "../lib/errors";
+  import { behavior } from "../lib/behavior.svelte";
   import { whenIdle } from "../lib/idle";
   import { WIDE_WINDOW } from "../lib/layout";
   import { Library } from "../lib/library.svelte";
@@ -40,7 +41,7 @@
   };
   let { player, streamUrl, onChangeFolder, onSignOut }: Props = $props();
 
-  const OPEN_PLAYER_AFTER_MS = 60_000;
+  const MS_PER_SECOND = 1000;
   const VIEWS = [
     { page: "albums", label: "Albums" },
     { page: "artists", label: "Artists" },
@@ -107,13 +108,17 @@
     void open();
     const stopSync = playlists.start();
     const stopRouter = router.start();
-    const stopIdle = whenIdle(window, OPEN_PLAYER_AFTER_MS, showPlayingSong);
     return () => {
       stopRemembering?.();
       stopSync();
       stopRouter();
-      stopIdle();
     };
+  });
+
+  // Follows the settings: changing them starts the wait anew.
+  $effect(() => {
+    if (!behavior.opensPlayerWhenIdle) return;
+    return whenIdle(window, behavior.idleSeconds * MS_PER_SECOND, showPlayingSong);
   });
 
   /** A sheet that waits for an answer stays on top. */

@@ -264,6 +264,12 @@ ul { margin: 0; padding: 0; list-style: none; }
   .setting-group { margin-inline-start: 0; }
 }
 
+/* Steps through a few fixed values, such as waits. */
+.stepper { display: inline-flex; align-items: center; justify-content: end; min-width: var(--control-width); }
+.stepper .icon-button { color: var(--color-ink-2); }
+.stepper__value { min-width: 6ch; text-align: center; }
+.stepper__value.is-off { color: var(--color-muted); }
+
 /* A switch shows its state in words too, so it does not rely on colour alone. */
 .switch { display: inline-flex; align-items: center; justify-content: end; gap: var(--space-sm); min-width: var(--control-width); min-height: var(--target); padding: 0; border: 0; background: transparent; color: var(--color-ink-2); cursor: pointer; }
 .switch__track { position: relative; width: var(--space-xl); height: var(--space-lg); border: var(--rule-hair) solid var(--color-ink-2); }

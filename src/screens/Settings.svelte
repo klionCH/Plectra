@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
+  import BehaviorSettings from "../components/BehaviorSettings.svelte";
   import NextcloudSettings from "../components/NextcloudSettings.svelte";
   import ShortcutList from "../components/ShortcutList.svelte";
   import ThemeSettings from "../components/ThemeSettings.svelte";
@@ -29,6 +30,7 @@
 
   const SECTIONS: Record<SettingsSection, { title: string; content: Snippet }> = {
     theme: { title: "Theme", content: theme },
+    behavior: { title: "Behavior", content: behaviorSection },
     shortcuts: { title: "Shortcuts", content: shortcuts },
     nextcloud: { title: "Nextcloud", content: nextcloud },
   };
@@ -51,6 +53,9 @@
 
 {#snippet theme()}
   <ThemeSettings />
+{/snippet}
+{#snippet behaviorSection()}
+  <BehaviorSettings />
 {/snippet}
 {#snippet shortcuts()}
   <ShortcutList />

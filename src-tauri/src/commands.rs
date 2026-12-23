@@ -4,7 +4,11 @@ use plectra_core::{
 };
 use tauri::{AppHandle, State, ipc::Channel};
 
-use crate::{app_service::AppService, playback};
+use crate::{
+    accent::{self, Rgb},
+    app_service::AppService,
+    playback,
+};
 
 #[tauri::command]
 pub async fn library_state(app: AppHandle, service: State<'_, AppService>) -> Result<LibraryState> {
@@ -179,4 +183,10 @@ pub async fn start_background_playback(app: AppHandle) -> Result<()> {
 #[tauri::command]
 pub async fn stop_background_playback(app: AppHandle) -> Result<()> {
     playback::stop(&app)
+}
+
+/// Nothing if the system has no accent color, or does not tell it.
+#[tauri::command]
+pub async fn system_accent(app: AppHandle) -> Result<Option<Rgb>> {
+    accent::system_accent(&app).await
 }
