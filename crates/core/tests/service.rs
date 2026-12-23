@@ -2,7 +2,9 @@ mod support;
 
 use std::{io::Cursor, sync::Arc, time::Duration};
 
-use plectra_core::{Error, LibraryState, MusicService, NextcloudSettings, ScanSummary, Song};
+use plectra_core::{
+    Error, LibraryState, Lyrics, MusicService, NextcloudSettings, ScanSummary, Song, TimedLine,
+};
 use support::{LOGIN_NAME, MemoryKeychain, MockNextcloud, flac, flac_with_cover};
 use tempfile::TempDir;
 
@@ -450,6 +452,35 @@ async fn whole_nextcloud_can_be_the_music_folder() {
     app.scan().await;
     app.scan().await;
     assert_eq!(app.titles(), ["A"]);
+}
+
+#[tokio::test]
+async fn lyrics_in_the_song_are_read() {
+    let app = App::ready().await;
+    let song = app.add_song(flac(&[("LYRICS", "Über den Wolken")], 60)).await;
+    let expected = Lyrics::Plain { text: "Über den Wolken".into() };
+    assert_eq!(app.service.lyrics(song).unwrap(), expected);
+}
+
+#[tokio::test]
+async fn timed_lyrics_in_the_song_are_read() {
+    let app = App::ready().await;
+    let song = app.add_song(flac(&[("LYRICS", "[00:01.50]Hello")], 60)).await;
+    let expected = Lyrics::Timed { lines: vec![TimedLine { seconds: 1.5, text: "Hello".into() }] };
+    assert_eq!(app.service.lyrics(song).unwrap(), expected);
+}
+
+#[tokio::test]
+async fn song_without_lyrics_has_none() {
+    let app = App::ready().await;
+    let song = app.add_song(titled("A")).await;
+    assert_eq!(app.service.lyrics(song).unwrap(), Lyrics::None);
+}
+
+#[tokio::test]
+async fn lyrics_of_an_unknown_song_are_refused() {
+    let app = App::ready().await;
+    assert!(matches!(app.service.lyrics(404), Err(Error::SongGone)));
 }
 
 #[tokio::test]

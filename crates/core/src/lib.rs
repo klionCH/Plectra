@@ -5,6 +5,7 @@ mod covers;
 mod database;
 mod error;
 mod file_cache;
+mod lyrics;
 mod m3u;
 mod nextcloud;
 mod playlist_sync;
@@ -19,6 +20,7 @@ mod stream;
 mod tags;
 
 pub use error::{Error, ErrorKind, Result};
+pub use lyrics::{Lyrics, TimedLine};
 pub use m3u::PlaylistEntry;
 pub use playlist_sync::{PlaylistConflict, SyncReport};
 pub use playlists::{Playlist, PlaylistItem};

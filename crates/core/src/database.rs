@@ -9,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use crate::{Result, albums::StoredSong, tags::Tags};
 
 /// Raise this whenever the tables change. The library is then rebuilt by the next scan.
-const SCHEMA_VERSION: u32 = 3;
+const SCHEMA_VERSION: u32 = 4;
 
 const CREATE_TABLES: &str = "
     DROP TABLE IF EXISTS songs;
@@ -26,7 +26,8 @@ const CREATE_TABLES: &str = "
         album_artist TEXT,
         disc INTEGER,
         track INTEGER,
-        seconds INTEGER
+        seconds INTEGER,
+        lyrics TEXT
     );
     CREATE TABLE folders (path TEXT PRIMARY KEY, etag TEXT NOT NULL);
     CREATE TABLE covers (
@@ -106,10 +107,18 @@ impl Database {
                     disc: row.get(6)?,
                     track: row.get(7)?,
                     seconds: row.get(8)?,
+                    lyrics: None,
                 },
             })
         })?;
         Ok(songs.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// `None` if the song is not in the library, `Some(None)` if it has no lyrics.
+    pub fn lyrics(&self, id: i64) -> Result<Option<Option<String>>> {
+        let connection = self.connection();
+        let query = "SELECT lyrics FROM songs WHERE id = ?1";
+        Ok(connection.query_row(query, [id], |row| row.get(0)).optional()?)
     }
 
     pub fn song_file(&self, id: i64) -> Result<Option<StoredFile>> {
@@ -153,12 +162,13 @@ impl Database {
         let ScannedSong { file, title, tags } = song;
         self.connection().execute(
             "INSERT INTO songs
-                (path, etag, size, title, artist, album, album_artist, disc, track, seconds)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                (path, etag, size, title, artist, album, album_artist, disc, track, seconds,
+                 lyrics)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
              ON CONFLICT (path) DO UPDATE SET etag = excluded.etag, size = excluded.size,
                 title = excluded.title, artist = excluded.artist, album = excluded.album,
                 album_artist = excluded.album_artist, disc = excluded.disc,
-                track = excluded.track, seconds = excluded.seconds",
+                track = excluded.track, seconds = excluded.seconds, lyrics = excluded.lyrics",
             params![
                 file.path,
                 file.etag,
@@ -169,7 +179,8 @@ impl Database {
                 tags.album_artist,
                 tags.disc,
                 tags.track,
-                tags.seconds
+                tags.seconds,
+                tags.lyrics
             ],
         )?;
         Ok(())

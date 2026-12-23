@@ -28,6 +28,7 @@ pub struct Tags {
     pub disc: Option<u32>,
     pub track: Option<u32>,
     pub seconds: Option<u32>,
+    pub lyrics: Option<String>,
 }
 
 pub fn is_audio_file(path: &str) -> bool {
@@ -79,7 +80,13 @@ pub fn read_tags<R: Read + Seek>(file: &mut R, path: &str) -> Tags {
         disc: tag.and_then(|tag| tag.disk()),
         track: tag.and_then(|tag| tag.track()),
         seconds: known_seconds(tagged.properties().duration()),
+        lyrics: text(tag.and_then(lyrics_of).map(Into::into)),
     }
+}
+
+/// MP3 files keep lyrics under a key of their own.
+fn lyrics_of(tag: &lofty::tag::Tag) -> Option<&str> {
+    tag.get_string(ItemKey::Lyrics).or_else(|| tag.get_string(ItemKey::UnsyncLyrics))
 }
 
 /// Returns the front cover, or the first picture if none is marked as such.

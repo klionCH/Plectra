@@ -8,7 +8,8 @@ use tokio::{
 use url::Url;
 
 use crate::{
-    Error, LibraryContent, Playlist, PlaylistEntry, Result, ScanProgress, ScanSummary, albums,
+    Error, LibraryContent, Lyrics, Playlist, PlaylistEntry, Result, ScanProgress, ScanSummary,
+    albums,
     covers::Covers,
     database::Database,
     file_cache::FileCache,
@@ -261,6 +262,11 @@ impl MusicService {
 
     pub fn library(&self) -> Result<LibraryContent> {
         Ok(albums::arrange(self.database.songs()?))
+    }
+
+    pub fn lyrics(&self, song: i64) -> Result<Lyrics> {
+        let lyrics = self.database.lyrics(song)?.ok_or(Error::SongGone)?;
+        Ok(lyrics.map_or(Lyrics::None, |text| Lyrics::parse(&text)))
     }
 
     /// Downloads the song that comes next, so it starts at once and survives a lost connection.

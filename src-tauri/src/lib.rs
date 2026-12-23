@@ -28,6 +28,7 @@ pub fn run() {
             commands::nextcloud_settings,
             commands::set_scan_on_open,
             commands::library,
+            commands::lyrics,
             commands::prepare_song,
             commands::scan,
             commands::start_background_playback,
