@@ -360,7 +360,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 .player[open] { --player-controls: 568px; --player-width: min(100%, 480px, max(100dvh - var(--player-controls), 80px)); display: flex; flex-direction: column; align-items: center; }
 .player::backdrop { background: transparent; }
 .player__bar { display: flex; flex: none; align-self: stretch; }
-.player__lyrics-toggle { margin-inline-start: auto; }
 .player__body { display: flex; flex: 1; flex-direction: column; gap: var(--space-md); width: max(var(--player-width), min(100%, 320px)); min-height: 0; }
 
 /* The song: a large cover with the text below, or a thumbnail with the text beside it. */
@@ -378,15 +377,17 @@ ul { margin: 0; padding: 0; list-style: none; }
 .player__line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player__album { min-height: 1lh; color: var(--color-ink-2); font-size: var(--text-sm); }
 
-/* Lyrics fill the room between the song and the controls. */
-.player__lyrics { position: relative; flex: 1; min-height: 0; }
+/* Small lyrics show about three lines and follow the music by themselves. Large ones fill the
+ * room between the song and the controls and can be scrolled. */
+.player__lyrics { --small-lyrics: calc(var(--target) * 2.5); position: relative; flex: 1; min-height: 0; }
 .player__resize { position: absolute; top: 0; right: calc((var(--icon) - var(--target)) / 2); color: var(--color-ink-2); }
 .player__controls { display: grid; flex: none; gap: var(--space-xs); }
 .player__error { min-height: 2lh; color: var(--color-error); font-size: var(--text-sm); }
 .player .transport { justify-content: space-between; }
 
 /* The marker of the current line hangs left of the text, so the text lines up with the song. */
-.lyrics { width: calc(100% + 2ch); height: 100%; margin-inline-start: -2ch; overflow-y: auto; overscroll-behavior: contain; container-type: size; }
+.lyrics { width: calc(100% + 2ch); height: calc(var(--small-lyrics) + (100% - var(--small-lyrics)) * var(--expanded)); margin-inline-start: -2ch; overflow: hidden; overscroll-behavior: contain; container-type: size; }
+.is-expanded .lyrics { overflow-y: auto; }
 .lyrics__lines { margin: 0; padding: calc(50cqh - var(--target) / 2) var(--target) calc(100cqh - var(--target)) 0; list-style: none; }
 /* Each timed line jumps to its place in the song. */
 .lyrics__line { position: relative; width: 100%; min-height: var(--target); padding: var(--space-xs) 0 var(--space-xs) 2ch; border: 0; background: transparent; color: var(--color-muted); font: inherit; text-align: start; cursor: pointer; transition: color var(--dur-long) var(--ease-glide), opacity var(--dur-long) var(--ease-glide); }

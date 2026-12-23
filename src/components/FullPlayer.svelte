@@ -23,13 +23,11 @@
 
   let dialog: HTMLDialogElement;
   let lyrics = $state.raw<Lyrics>(NO_LYRICS);
-  let isShowingLyrics = $state(true);
   /** Large lyrics shrink the cover to a thumbnail beside the song. */
   let isLarge = $state(false);
   let songHeight = $state(0);
   const hasLyrics = $derived(lyrics.kind !== "none");
-  const areLyricsShown = $derived(isShowingLyrics && hasLyrics);
-  const isExpanded = $derived(isLarge && areLyricsShown);
+  const isExpanded = $derived(isLarge && hasLyrics);
 
   $effect(() => {
     const song = player.song?.id;
@@ -68,18 +66,6 @@
     >
       <Icon name="close" />
     </button>
-    {#if hasLyrics && !isExpanded}
-      <button
-        type="button"
-        class="icon-button toggle player__lyrics-toggle"
-        aria-label="Lyrics"
-        title="Lyrics"
-        aria-pressed={isShowingLyrics}
-        onclick={() => (isShowingLyrics = !isShowingLyrics)}
-      >
-        <Icon name="lyrics" />
-      </button>
-    {/if}
   </div>
   {#if player.song}
     <div class="player__body">
@@ -92,7 +78,7 @@
         </div>
       </div>
       <div class="player__lyrics">
-        {#if areLyricsShown}
+        {#if hasLyrics}
           <LyricsView {lyrics} seconds={player.elapsed} onSeek={(seconds) => player.seek(seconds)} />
           <button
             type="button"
