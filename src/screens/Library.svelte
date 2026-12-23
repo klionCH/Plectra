@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import AlbumGrid from "../components/AlbumGrid.svelte";
   import AlbumPage from "../components/AlbumPage.svelte";
   import ArtistList from "../components/ArtistList.svelte";
@@ -21,6 +21,8 @@
   import { songCount } from "../lib/playlist-entries";
   import { overlayClosed } from "../lib/overlay";
   import { Playlists } from "../lib/playlists.svelte";
+  import { rememberPlayback } from "../lib/remember-playback.svelte";
+  import { loadPlayback } from "../lib/resume";
   import { Router } from "../lib/router.svelte";
   import { PLAYLISTS_LINK, playlistLink, searchLink, SETTINGS_LINK } from "../lib/routes";
   import { describeSong } from "../lib/system-media";
@@ -86,6 +88,20 @@
     return `Reading song ${library.progress.done} of ${library.progress.total}`;
   });
 
+  let stopRemembering: (() => void) | null = null;
+
+  /** Waits for songs: an empty library, as after an update, would leave every song out. */
+  $effect(() => {
+    if (library.songs.length === 0 || stopRemembering) return;
+    untrack(continuePlayback);
+  });
+
+  /** After a restart, the last song waits paused where it stopped. */
+  function continuePlayback() {
+    if (!player.song) player.resume(loadPlayback((id) => library.song(id)), streamUrl);
+    stopRemembering = rememberPlayback(player);
+  }
+
   const playingAlbum = $derived(player.song && library.album(player.song.albumId));
   $effect(() => describeSong(player.song, playingAlbum, streamUrl));
 
@@ -95,6 +111,7 @@
     const stopRouter = router.start();
     const stopIdle = whenIdle(window, OPEN_PLAYER_AFTER_MS, showPlayingSong);
     return () => {
+      stopRemembering?.();
       stopSync();
       stopRouter();
       stopIdle();

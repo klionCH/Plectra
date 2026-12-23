@@ -1,3 +1,7 @@
+export const REPEATS = ["off", "all", "one"] as const;
+/** Whether the queue starts again at its end, or the song itself does. */
+export type Repeat = (typeof REPEATS)[number];
+
 /** `key` tells two entries of the same song apart. */
 export type Entry<Item> = { readonly key: number; readonly item: Item };
 

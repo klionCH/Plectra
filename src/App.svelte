@@ -5,6 +5,7 @@
   import { followPlayback } from "./lib/background-playback";
   import { messageFor } from "./lib/errors";
   import { Player } from "./lib/player.svelte";
+  import { forgetPlayback } from "./lib/resume";
   import { followShortcuts } from "./lib/shortcuts";
   import { followSystemButtons } from "./lib/system-media";
   import ChooseFolder from "./screens/ChooseFolder.svelte";
@@ -34,6 +35,7 @@
 
   async function signOut() {
     player.stop();
+    forgetPlayback();
     try {
       await api.signOut();
       await load();
