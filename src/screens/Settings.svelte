@@ -4,10 +4,8 @@
   import NextcloudSettings from "../components/NextcloudSettings.svelte";
   import ShortcutList from "../components/ShortcutList.svelte";
   import ThemeSettings from "../components/ThemeSettings.svelte";
+  import { WIDE_WINDOW } from "../lib/layout";
   import { settingsLink, SETTINGS_SECTIONS, type SettingsSection } from "../lib/routes";
-
-  /** Wide windows show the sections and the chosen one side by side. Same width as in app.css. */
-  const WIDE_WINDOW = "min-width: 45rem";
   const FIRST_SECTION: SettingsSection = SETTINGS_SECTIONS[0];
 
   let {

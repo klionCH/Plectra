@@ -17,3 +17,14 @@ export function moved<Item>(items: readonly Item[], item: Item, place: number): 
 }
 
 export const songCount = (count: number): string => (count === 1 ? "1 song" : `${count} songs`);
+
+/**
+ * The albums whose covers make up a playlist's picture. One album fills it alone; otherwise four
+ * squares, with two albums placed crosswise and three repeating the first.
+ */
+export function mosaicAlbums(albums: readonly number[]): number[] {
+  const distinct = [...new Set(albums)];
+  if (distinct.length < 2) return distinct;
+  if (distinct.length === 2) return [distinct[0], distinct[1], distinct[1], distinct[0]];
+  return [...distinct, distinct[0]].slice(0, 4);
+}

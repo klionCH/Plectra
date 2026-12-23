@@ -187,8 +187,49 @@ ul { margin: 0; padding: 0; list-style: none; }
 .song-menu:popover-open { display: grid; }
 
 /* Playlists */
-.playlist { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-md); align-items: center; text-decoration: none; }
-.playlist__count, .album-header__count { color: var(--color-muted); font-size: var(--text-sm); }
+.playlist__count, .album-header__count, .playlist-header__count { color: var(--color-muted); font-size: var(--text-sm); }
+/* Wide windows show the list of playlists beside the chosen one. */
+.playlists { display: grid; gap: var(--space-lg); padding-inline: var(--space-md); }
+.playlists__side { display: grid; gap: var(--space-md); align-content: start; }
+.playlists__side > .button { justify-self: start; }
+.playlists__page { display: none; }
+.playlists-empty { display: grid; place-items: center; min-height: 50dvh; }
+.playlist { display: grid; grid-template-columns: var(--space-xl) minmax(0, 1fr); gap: var(--space-md); align-items: center; padding-inline: var(--space-xs); text-decoration: none; }
+.playlist__text { display: grid; gap: var(--space-2xs); min-width: 0; }
+.playlist__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.playlist[aria-current] { background: var(--color-accent-wash); }
+.playlist[aria-current] .playlist__name::before { content: "> "; color: var(--color-accent); }
+/* Up to four album covers in one square */
+.mosaic { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: none; aspect-ratio: 1; overflow: hidden; }
+.mosaic > .cover { width: 100%; }
+.playlist > .cover, .playlist > .mosaic { width: var(--space-xl); }
+
+.playlist-header { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-md); align-items: center; padding: 0 var(--space-md) var(--space-lg); }
+.playlist-header__text { display: grid; gap: var(--space-xs); justify-items: start; min-width: 0; }
+.playlist-header h1 { max-width: none; font-size: var(--text-lg); overflow-wrap: anywhere; }
+.playlist-header__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); margin-top: var(--space-xs); }
+.playlist-header__tool { color: var(--color-muted); }
+.playlists__page .playlist-header { padding-inline: 0; }
+/* Playlist songs show their cover, which is also what drags them, and their album and length. */
+.sortable__handle > .cover { width: var(--space-xl); }
+.sortable .song:has(.entry__text) { grid-template-columns: minmax(0, 1fr) auto; }
+.entry__text { display: grid; gap: var(--space-2xs); min-width: 0; }
+.entry__text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entry__artist, .entry__album, .entry__time { color: var(--color-muted); font-size: var(--text-sm); }
+.entry__album { display: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entry__time { text-align: end; }
+@media (min-width: 45rem) {
+  .playlists { grid-template-columns: var(--column-side) minmax(0, 1fr); gap: var(--space-xl); }
+  .playlists__side > .button { justify-self: stretch; }
+  .playlists__page { display: block; }
+  .playlist-header { grid-template-columns: calc(2 * var(--space-2xl)) minmax(0, 1fr); gap: var(--space-lg); }
+  .playlist-header h1 { font-size: var(--text-2xl); }
+  .sortable .song:has(.entry__text) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 8ch; }
+  .entry__album { display: block; }
+}
+@media (hover: hover) {
+  .playlist-header__tool:hover { color: var(--color-ink); }
+}
 
 /* Settings */
 .settings__section { display: flex; align-items: center; text-decoration: none; }

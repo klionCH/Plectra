@@ -89,13 +89,6 @@ export class Playlists {
     return playlist;
   }
 
-  async import(file: File): Promise<Playlist> {
-    const playlist = await api.importPlaylist(file);
-    await this.load();
-    this.#syncSoon();
-    return playlist;
-  }
-
   async add(file: string, songs: number[]): Promise<Playlist> {
     await this.#saves.get(file);
     const playlist = await api.addToPlaylist(file, songs);

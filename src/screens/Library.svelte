@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import AlbumGrid from "../components/AlbumGrid.svelte";
   import AlbumPage from "../components/AlbumPage.svelte";
   import ArtistList from "../components/ArtistList.svelte";
@@ -9,16 +10,15 @@
   import MiniPlayer from "../components/MiniPlayer.svelte";
   import MoreMenu from "../components/MoreMenu.svelte";
   import Notice, { type Message } from "../components/Notice.svelte";
-  import PlaylistList from "../components/PlaylistList.svelte";
   import PlaylistSheet, { type PlaylistTask } from "../components/PlaylistSheet.svelte";
   import SongList from "../components/SongList.svelte";
   import type { Album, Playlist, PlaylistEntry, Song } from "../lib/api";
   import { artistName, groupByArtist } from "../lib/artists";
   import { messageFor, wasCancelled } from "../lib/errors";
   import { whenIdle } from "../lib/idle";
+  import { WIDE_WINDOW } from "../lib/layout";
   import { Library } from "../lib/library.svelte";
   import type { Player } from "../lib/player.svelte";
-  import { songCount } from "../lib/playlist-entries";
   import { overlayClosed } from "../lib/overlay";
   import { Playlists } from "../lib/playlists.svelte";
   import { rememberPlayback } from "../lib/remember-playback.svelte";
@@ -27,6 +27,7 @@
   import { PLAYLISTS_LINK, playlistLink, searchLink, SETTINGS_LINK } from "../lib/routes";
   import { describeSong } from "../lib/system-media";
   import PlaylistPage from "./PlaylistPage.svelte";
+  import PlaylistsScreen from "./PlaylistsScreen.svelte";
   import Queue from "./Queue.svelte";
   import Search from "./Search.svelte";
   import Settings from "./Settings.svelte";
@@ -52,11 +53,16 @@
   let task = $state.raw<PlaylistTask | null>(null);
   let message = $state.raw<Message | null>(null);
   const playlists = new Playlists((text) => (message = { text, isProblem: true }));
-  let importField: HTMLInputElement;
+  const isWide = new MediaQuery(WIDE_WINDOW);
+  /** The playlist whose songs the player has, so its page can offer to pause them. */
+  let playingPlaylist = $state<string | null>(null);
 
   const route = $derived(router.route);
   const isInLibrary = $derived(VIEWS.some((view) => view.page === route.page));
-  const isOverview = $derived(isInLibrary || route.page === "playlists");
+  const isInPlaylists = $derived(
+    route.page === "playlists" || (route.page === "playlist" && isWide.current),
+  );
+  const isOverview = $derived(isInLibrary || isInPlaylists);
   const openAlbum = $derived(route.page === "album" ? library.album(route.id) : undefined);
   const openSongs = $derived(openAlbum ? library.songsOf(openAlbum.id) : []);
 
@@ -64,18 +70,10 @@
     route.page === "playlist" ? playlists.find(route.file) : undefined,
   );
 
-  /** Only an album or a playlist has actions of its own. */
-  const actions = $derived.by(() => {
-    if (openPlaylist) {
-      const playlist = openPlaylist;
-      return [
-        { label: "Rename playlist", run: () => (task = { kind: "rename", playlist }) },
-        { label: "Delete playlist", run: () => (task = { kind: "delete", playlist }) },
-      ];
-    }
-    if (openAlbum) return [{ label: "Add to playlist", run: () => addToPlaylist(openSongs) }];
-    return [];
-  });
+  /** Only an album has actions of its own. A playlist shows its actions on its page. */
+  const actions = $derived(
+    openAlbum ? [{ label: "Add to playlist", run: () => addToPlaylist(openSongs) }] : [],
+  );
 
   const status = $derived.by(() => {
     const isAboutPlaylists = route.page === "playlists" || route.page === "playlist";
@@ -176,17 +174,28 @@
     location.hash = playlistLink(playlist.file);
   }
 
-  async function importPlaylist() {
-    const file = importField.files?.[0];
-    if (!file) return;
-    await reportProblems(async () => {
-      const playlist = await playlists.import(file);
-      const missing = playlist.entries.filter((entry) => entry.songId === null).length;
-      if (missing > 0) message = { text: `${songCount(missing)} not found in your library` };
-      location.hash = playlistLink(playlist.file);
+  /** Wide windows show the playlist beside the list. Changing it is not a step of its own. */
+  async function deletedPlaylist() {
+    task = null;
+    await overlayClosed();
+    if (isWide.current) router.replace(PLAYLISTS_LINK);
+    else history.back();
+  }
+
+  const albumsOf = (playlist: Playlist) =>
+    playlist.entries.flatMap((entry) => {
+      const song = entry.songId === null ? undefined : library.song(entry.songId);
+      return song ? [song.albumId] : [];
     });
-    // Without this, choosing the same file again would do nothing.
-    importField.value = "";
+
+  function playPlaylist(file: string, songs: Song[], position: number) {
+    player.playFrom(songs, position, streamUrl);
+    playingPlaylist = file;
+  }
+
+  function shufflePlaylist(file: string, songs: Song[]) {
+    player.playShuffled(songs, streamUrl);
+    playingPlaylist = file;
   }
 
   function playNext(song: Song) {
@@ -194,9 +203,35 @@
     message = { text: `“${song.title}” plays next` };
   }
 
-  const play = (songs: Song[], position: number) => player.playFrom(songs, position, streamUrl);
+  function play(songs: Song[], position: number) {
+    player.playFrom(songs, position, streamUrl);
+    playingPlaylist = null;
+  }
   const playAlbum = (album: Album) => play(library.songsOf(album.id), 0);
 </script>
+
+{#snippet playlistPage(playlist: Playlist)}
+  {const isLoaded = $derived(playingPlaylist === playlist.file && player.song !== undefined)}
+  <PlaylistPage
+    {playlist}
+    {library}
+    {streamUrl}
+    playingId={player.song?.id}
+    {isLoaded}
+    isPlaying={isLoaded && player.isPlaying}
+    onPlay={(songs, position) => playPlaylist(playlist.file, songs, position)}
+    onShuffle={(songs) => shufflePlaylist(playlist.file, songs)}
+    onToggle={() => player.toggle()}
+    onRename={() => (task = { kind: "rename", playlist })}
+    onDelete={() => (task = { kind: "delete", playlist })}
+    onEdit={(entries) => {
+      // Undoing an earlier change would now also undo this one.
+      message = null;
+      void editPlaylist(playlist.file, entries);
+    }}
+    onRemove={(entry) => removeEntry(playlist, entry)}
+  />
+{/snippet}
 
 <main class="library">
   <div class="library__bar">
@@ -208,7 +243,7 @@
         <a
           class="views__link"
           href={PLAYLISTS_LINK}
-          aria-current={route.page === "playlists" ? "page" : undefined}
+          aria-current={isInPlaylists ? "page" : undefined}
         >
           Playlists
         </a>
@@ -264,39 +299,20 @@
       {onChangeFolder}
       onSignOut={signOut}
     />
-  {:else if route.page === "playlists"}
-    <h1 class="visually-hidden">Playlists</h1>
-    <div class="actions">
-      <button
-        type="button"
-        class="button button--primary"
-        onclick={() => (task = { kind: "create", songs: [] })}
-      >
-        New playlist
-      </button>
-      <button type="button" class="button button--secondary" onclick={() => importField.click()}>
-        Import playlist
-      </button>
-    </div>
-    {#if playlists.all.length > 0}
-      <PlaylistList playlists={playlists.all} />
-    {:else if playlists.isChecked}
-      <p class="library__note">No playlists yet</p>
-    {/if}
-  {:else if openPlaylist}
-    <PlaylistPage
-      playlist={openPlaylist}
-      {library}
+  {:else if isInPlaylists}
+    <PlaylistsScreen
+      playlists={playlists.all}
+      isChecked={playlists.isChecked}
+      file={route.page === "playlist" ? route.file : undefined}
+      isWide={isWide.current}
       {streamUrl}
-      playingId={player.song?.id}
-      onPlay={play}
-      onEdit={(entries) => {
-        // Undoing an earlier change would now also undo this one.
-        message = null;
-        void editPlaylist(openPlaylist.file, entries);
-      }}
-      onRemove={(entry) => removeEntry(openPlaylist, entry)}
+      {albumsOf}
+      onChoose={(file) => router.replace(playlistLink(file))}
+      onCreate={() => (task = { kind: "create", songs: [] })}
+      page={playlistPage}
     />
+  {:else if openPlaylist}
+    {@render playlistPage(openPlaylist)}
   {:else if route.page === "playlist"}
     <h1 class="library__title">This playlist no longer exists</h1>
   {:else if library.songs.length === 0}
@@ -360,15 +376,6 @@
   {/if}
 </main>
 
-<input
-  type="file"
-  accept=".m3u,.m3u8"
-  hidden
-  aria-label="Playlist to import"
-  bind:this={importField}
-  onchange={importPlaylist}
-/>
-
 {#if message && !isPlayerOpen}
   {#key message}
     <Notice {message} onClose={() => (message = null)} />
@@ -389,11 +396,7 @@
       await overlayClosed();
       router.replace(playlistLink(playlist.file));
     }}
-    onDeleted={async () => {
-      task = null;
-      await overlayClosed();
-      history.back();
-    }}
+    onDeleted={deletedPlaylist}
   />
 {/if}
 

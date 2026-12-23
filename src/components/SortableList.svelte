@@ -1,4 +1,5 @@
 <script lang="ts" generics="Item">
+  import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
 
   type Row = {
@@ -17,8 +18,12 @@
     onMove: (item: Item, place: number) => void;
     /** Runs once the row has reached its place. */
     onMoved?: () => void;
+    /** What the handle shows instead of its lines, such as a cover. */
+    grip?: Snippet<[Row]>;
+    /** The row's text instead of its title and artist side by side. */
+    cells?: Snippet<[Row]>;
   };
-  let { rows, onSelect, onRemove, onMove, onMoved }: Props = $props();
+  let { rows, onSelect, onRemove, onMove, onMoved, grip, cells }: Props = $props();
 
   const STEPS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1 };
   const SCROLL_ZONE_PX = 96;
@@ -109,7 +114,11 @@
         onpointerdown={(event) => startDrag(event, row)}
         onkeydown={(event) => moveByKey(event, row, place)}
       >
-        <Icon name="handle" />
+        {#if grip}
+          {@render grip(row)}
+        {:else}
+          <Icon name="handle" />
+        {/if}
       </button>
       <button
         type="button"
@@ -118,8 +127,12 @@
         aria-current={row.isPlaying ? "true" : undefined}
         onclick={() => onSelect(row.item)}
       >
-        <span class="song__title">{row.title}</span>
-        <span class="song__artist">{row.artist}</span>
+        {#if cells}
+          {@render cells(row)}
+        {:else}
+          <span class="song__title">{row.title}</span>
+          <span class="song__artist">{row.artist}</span>
+        {/if}
       </button>
       <button
         type="button"

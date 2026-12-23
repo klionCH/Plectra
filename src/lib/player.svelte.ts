@@ -87,6 +87,12 @@ export class Player {
     this.#start(this.isShuffled ? queues.shuffle(queue, Math.random) : queue);
   }
 
+  /** Turns shuffle on and starts with a random song. */
+  playShuffled(songs: readonly Song[], streamUrl: string) {
+    this.isShuffled = true;
+    this.playFrom(songs, Math.floor(Math.random() * songs.length), streamUrl);
+  }
+
   toggle() {
     if (this.isPlaying) this.pause();
     else this.play();
