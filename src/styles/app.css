@@ -360,7 +360,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .player[open] { --player-controls: 568px; --player-width: min(100%, 480px, max(100dvh - var(--player-controls), 80px)); display: flex; flex-direction: column; align-items: center; }
 .player::backdrop { background: transparent; }
 .player__bar { display: flex; flex: none; align-self: stretch; }
-.player__body { display: flex; flex: 1; flex-direction: column; gap: var(--space-md); width: max(var(--player-width), min(100%, 320px)); min-height: 0; }
+.player__body { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: var(--space-md); width: max(var(--player-width), min(100%, 320px)); min-height: 0; }
 
 /* The song: a large cover with the text below, or a thumbnail with the text beside it. */
 .player__now {
@@ -379,16 +379,21 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 /* Small lyrics show about three lines and follow the music by themselves. Large ones fill the
  * room between the song and the controls and can be scrolled. */
-.player__lyrics { --small-lyrics: calc(var(--target) * 2.5); position: relative; flex: 1; min-height: 0; }
+/* Growing takes a share of the free room that rises with --expanded, so small lyrics sit right
+ * above the controls and large ones reach them. */
+.player__lyrics { position: relative; flex: var(--expanded) 1 calc(var(--target) * 2.5); min-height: 0; }
 .player__resize { position: absolute; top: 0; right: calc((var(--icon) - var(--target)) / 2); color: var(--color-ink-2); }
 .player__controls { display: grid; flex: none; gap: var(--space-xs); }
 .player__error { min-height: 2lh; color: var(--color-error); font-size: var(--text-sm); }
 .player .transport { justify-content: space-between; }
 
 /* The marker of the current line hangs left of the text, so the text lines up with the song. */
-.lyrics { width: calc(100% + 2ch); height: calc(var(--small-lyrics) + (100% - var(--small-lyrics)) * var(--expanded)); margin-inline-start: -2ch; overflow: hidden; overscroll-behavior: contain; container-type: size; }
+/* The scroll bar would cover the button to make lyrics smaller; wheel and touch still scroll. */
+.lyrics { width: calc(100% + 2ch); height: 100%; margin-inline-start: -2ch; overflow: hidden; overscroll-behavior: contain; container-type: size; scrollbar-width: none; }
+.lyrics::-webkit-scrollbar { display: none; }
 .is-expanded .lyrics { overflow-y: auto; }
-.lyrics__lines { margin: 0; padding: calc(50cqh - var(--target) / 2) var(--target) calc(100cqh - var(--target)) 0; list-style: none; }
+/* Lyrics start at the top. Room below lets the last lines reach the middle too. */
+.lyrics__lines { margin: 0; padding: 0 var(--target) calc(50cqh - var(--target) / 2) 0; list-style: none; }
 /* Each timed line jumps to its place in the song. */
 .lyrics__line { position: relative; width: 100%; min-height: var(--target); padding: var(--space-xs) 0 var(--space-xs) 2ch; border: 0; background: transparent; color: var(--color-muted); font: inherit; text-align: start; cursor: pointer; transition: color var(--dur-long) var(--ease-glide), opacity var(--dur-long) var(--ease-glide); }
 /* Lines fade the further they are from the one being sung; small lyrics fade faster. */

@@ -21,7 +21,8 @@
   const current = $derived(lyrics.kind === "timed" ? currentLineIndex(lyrics.lines, seconds) : -1);
 
   $effect(() => {
-    if (current >= 0) follow(!reducedMotion.current);
+    void current;
+    follow(!reducedMotion.current);
   });
 
   // The box grows and shrinks with the player. The line being sung moves along with it.
@@ -34,18 +35,18 @@
     };
   });
 
+  /** Before the first line, the lyrics wait at the top. */
   function follow(isGliding: boolean) {
     const line = box.querySelector<HTMLElement>("[aria-current]");
-    if (!line) return;
     stopGlide();
-    const top = targetTop(line);
+    const top = line ? Math.max(targetTop(line), 0) : 0;
     if (isGliding) stopGlide = glideTo(box, top, GLIDE_MS);
     else box.scrollTop = top;
   }
 
   /**
-   * Small lyrics show the line being sung at the top, large ones in the middle. The player's
-   * --expanded runs from 0 to 1 while it changes between the two.
+   * Small lyrics show the line being sung at the top. Large ones start at the top and keep the line
+   * in the middle once it gets there. The player's --expanded runs from 0 to 1 between the two.
    */
   function targetTop(line: HTMLElement): number {
     const expanded = Number(getComputedStyle(box).getPropertyValue("--expanded")) || 0;
