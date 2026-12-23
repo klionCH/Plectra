@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accentOf, parseTheme } from "./theme.ts";
+import { accentOf, hueOf, parseTheme } from "./theme.ts";
 
 const GREEN = { hue: 142, intensity: 1 };
 
@@ -30,4 +30,16 @@ test("both ends of the color wheel look the same", () => {
 
 test("no intensity is grey", () => {
   assert.equal(accentOf({ hue: 300, intensity: 0 }).chroma, 0);
+});
+
+test("pure red has the hue of red in OKLCH", () => {
+  assert.equal(hueOf({ red: 255, green: 0, blue: 0 }), 29);
+});
+
+test("a hue below zero turns into one below 360", () => {
+  assert.equal(hueOf({ red: 0, green: 0, blue: 255 }), 264);
+});
+
+test("pure green matches the green preset", () => {
+  assert.equal(hueOf({ red: 0, green: 255, blue: 0 }), 142);
 });

@@ -3030,6 +3030,7 @@ dependencies = [
  "jni 0.22.5",
  "keyring",
  "ndk-context",
+ "objc2-app-kit",
  "plectra-core",
  "rustls-platform-verifier",
  "serde",
@@ -3037,6 +3038,8 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-opener",
  "tokio",
+ "windows",
+ "zbus 5.19.0",
 ]
 
 [[package]]

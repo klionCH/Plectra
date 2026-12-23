@@ -1,3 +1,5 @@
+import type { Rgb } from "./api";
+
 /** `hue` is an angle on the color wheel, `intensity` runs from 0 for grey to 1. */
 export type Theme = { hue: number; intensity: number };
 
@@ -10,6 +12,9 @@ export const PRESETS = [
 ];
 
 const STORAGE_KEY = "theme";
+const FOLLOWS_SYSTEM_KEY = "theme-follows-system";
+const MAX_BYTE = 255;
+const DEGREES_PER_RADIAN = 180 / Math.PI;
 const DEFAULT: Theme = { hue: PRESETS[0].hue, intensity: PRESETS[0].intensity };
 
 /**
@@ -68,4 +73,27 @@ export function applyTheme(theme: Theme) {
   style.setProperty("--hue", String(theme.hue));
   style.setProperty("--tint", String(theme.intensity));
   style.setProperty("--color-accent", accentColor(theme));
+}
+
+export const loadFollowsSystem = (): boolean => localStorage.getItem(FOLLOWS_SYSTEM_KEY) === "true";
+
+export const saveFollowsSystem = (followsSystem: boolean): void =>
+  localStorage.setItem(FOLLOWS_SYSTEM_KEY, String(followsSystem));
+
+/** The hue in OKLCH, which tokens.css uses, rounded to whole degrees. */
+export function hueOf({ red, green, blue }: Rgb): number {
+  const [r, g, b] = [red, green, blue].map(toLinear);
+  const long = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const medium = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const short = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const greenRed = 1.9779984951 * long - 2.428592205 * medium + 0.4505937099 * short;
+  const blueYellow = 0.0259040371 * long + 0.7827717662 * medium - 0.808675766 * short;
+  const degrees = Math.round(Math.atan2(blueYellow, greenRed) * DEGREES_PER_RADIAN);
+  return (degrees + MAX_HUE) % MAX_HUE;
+}
+
+/** Undoes the brightness curve of sRGB. */
+function toLinear(byte: number): number {
+  const share = byte / MAX_BYTE;
+  return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
 }

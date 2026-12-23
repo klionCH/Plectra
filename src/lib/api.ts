@@ -135,6 +135,13 @@ export async function openInBrowser(url: string): Promise<void> {
   }
 }
 
+/** An sRGB color, each part from 0 to 255. */
+export type Rgb = { red: number; green: number; blue: number };
+
+/** Missing if the system has no accent color or does not tell it, as on iOS. */
+export const systemAccent = async (): Promise<Rgb | undefined> =>
+  (await call<Rgb | null>("system_accent")) ?? undefined;
+
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   try {
     return await invoke<T>(command, args);

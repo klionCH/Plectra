@@ -1,3 +1,4 @@
+mod accent;
 #[cfg(target_os = "android")]
 mod android;
 mod app_service;
@@ -11,6 +12,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(keychain::plugin())
         .plugin(playback::plugin())
+        .plugin(accent::plugin())
         .manage(app_service::AppService::default())
         .setup(|_app| {
             #[cfg(target_os = "android")]
@@ -25,6 +27,7 @@ pub fn run() {
             commands::sign_out,
             commands::list_folders,
             commands::choose_folder,
+            commands::system_accent,
             commands::nextcloud_settings,
             commands::set_scan_on_open,
             commands::library,
