@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use plectra_core::{Error, MusicService, Result};
+use plectra_core::{Error, LRCLIB_ADDRESS, MusicService, Result, Url};
 use tauri::{AppHandle, Manager};
 use tokio::sync::OnceCell;
 
@@ -21,5 +21,7 @@ impl AppService {
 
 async fn open(app: &AppHandle) -> Result<MusicService> {
     let folder = app.path().app_data_dir().map_err(|cause| Error::Storage(cause.into()))?;
-    MusicService::open(&folder, Arc::new(SystemKeychain::of(app))).await
+    let lyrics_server =
+        Url::parse(LRCLIB_ADDRESS).map_err(|cause| Error::Internal(cause.into()))?;
+    MusicService::open(&folder, Arc::new(SystemKeychain::of(app)), &lyrics_server).await
 }

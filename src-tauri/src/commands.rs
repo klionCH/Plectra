@@ -1,6 +1,6 @@
 use plectra_core::{
-    LibraryContent, LibraryState, NextcloudSettings, Playlist, PlaylistEntry, Result, ScanProgress,
-    ScanSummary, SignInPage, SyncReport,
+    LibraryContent, LibraryState, Lyrics, NextcloudSettings, Playlist, PlaylistEntry, Result,
+    ScanProgress, ScanSummary, SignInPage, SyncReport,
 };
 use tauri::{AppHandle, State, ipc::Channel};
 
@@ -75,6 +75,11 @@ pub async fn set_scan_on_open(
 #[tauri::command]
 pub async fn library(app: AppHandle, service: State<'_, AppService>) -> Result<LibraryContent> {
     service.get(&app).await?.library()
+}
+
+#[tauri::command]
+pub async fn lyrics(app: AppHandle, service: State<'_, AppService>, song: i64) -> Result<Lyrics> {
+    service.get(&app).await?.lyrics(song).await
 }
 
 #[tauri::command]

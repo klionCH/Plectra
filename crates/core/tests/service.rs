@@ -2,12 +2,17 @@ mod support;
 
 use std::{io::Cursor, sync::Arc, time::Duration};
 
-use plectra_core::{Error, LibraryState, MusicService, NextcloudSettings, ScanSummary, Song};
-use support::{LOGIN_NAME, MemoryKeychain, MockNextcloud, flac, flac_with_cover};
+use plectra_core::{
+    Error, LibraryState, Lyrics, MusicService, NextcloudSettings, ScanSummary, Song, TimedLine,
+};
+use support::{
+    LOGIN_NAME, LyricsRecord, MemoryKeychain, MockLyrics, MockNextcloud, flac, flac_with_cover,
+};
 use tempfile::TempDir;
 
 struct App {
     nextcloud: MockNextcloud,
+    lyrics: MockLyrics,
     keychain: Arc<MemoryKeychain>,
     folder: TempDir,
     service: MusicService,
@@ -21,8 +26,10 @@ impl App {
     async fn with_server(nextcloud: MockNextcloud) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let keychain = Arc::new(MemoryKeychain::default());
-        let service = MusicService::open(folder.path(), keychain.clone()).await.unwrap();
-        Self { nextcloud, keychain, folder, service }
+        let lyrics = MockLyrics::start().await;
+        let service =
+            MusicService::open(folder.path(), keychain.clone(), &lyrics.address()).await.unwrap();
+        Self { nextcloud, lyrics, keychain, folder, service }
     }
 
     async fn signed_in() -> Self {
@@ -45,7 +52,9 @@ impl App {
     }
 
     async fn restarted(&self) -> MusicService {
-        MusicService::open(self.folder.path(), self.keychain.clone()).await.unwrap()
+        MusicService::open(self.folder.path(), self.keychain.clone(), &self.lyrics.address())
+            .await
+            .unwrap()
     }
 
     async fn scan(&self) -> ScanSummary {
@@ -103,6 +112,10 @@ fn png(width: u32) -> Vec<u8> {
         .write_to(&mut content, image::ImageFormat::Png)
         .unwrap();
     content.into_inner()
+}
+
+fn by_käfer(title: &str) -> Vec<u8> {
+    flac(&[("TITLE", title), ("ARTIST", "Käfer")], 60)
 }
 
 fn titled(title: &str) -> Vec<u8> {
@@ -450,6 +463,144 @@ async fn whole_nextcloud_can_be_the_music_folder() {
     app.scan().await;
     app.scan().await;
     assert_eq!(app.titles(), ["A"]);
+}
+
+#[tokio::test]
+async fn lyrics_in_the_song_are_read() {
+    let app = App::ready().await;
+    let song = app.add_song(flac(&[("LYRICS", "Über den Wolken")], 60)).await;
+    let expected = Lyrics::Plain { text: "Über den Wolken".into() };
+    assert_eq!(app.service.lyrics(song).await.unwrap(), expected);
+}
+
+#[tokio::test]
+async fn timed_lyrics_in_the_song_are_read() {
+    let app = App::ready().await;
+    let song = app.add_song(flac(&[("LYRICS", "[00:01.50]Hello")], 60)).await;
+    let expected = Lyrics::Timed { lines: vec![TimedLine { seconds: 1.5, text: "Hello".into() }] };
+    assert_eq!(app.service.lyrics(song).await.unwrap(), expected);
+}
+
+#[tokio::test]
+async fn song_without_lyrics_anywhere_has_none() {
+    let app = App::ready().await;
+    let song = app.add_song(by_käfer("Größe #1")).await;
+    assert_eq!(app.service.lyrics(song).await.unwrap(), Lyrics::None);
+}
+
+#[tokio::test]
+async fn lyrics_of_an_unknown_song_are_refused() {
+    let app = App::ready().await;
+    assert!(matches!(app.service.lyrics(404).await, Err(Error::SongGone)));
+}
+
+#[tokio::test]
+async fn lyrics_are_looked_up_online() {
+    let app = App::ready().await;
+    app.lyrics.add(LyricsRecord::plain("Käfer", "Größe #1", "Über 100% 🎵"));
+    let song = app.add_song(by_käfer("Größe #1")).await;
+    let expected = Lyrics::Plain { text: "Über 100% 🎵".into() };
+    assert_eq!(app.service.lyrics(song).await.unwrap(), expected);
+}
+
+#[tokio::test]
+async fn timed_lyrics_online_are_preferred() {
+    let app = App::ready().await;
+    app.lyrics.add(LyricsRecord::plain("Käfer", "A", "plain"));
+    app.lyrics
+        .add(LyricsRecord {
+            timed: Some("[00:01]timed"), ..LyricsRecord::plain("Käfer", "A", "")
+        });
+    let song = app.add_song(by_käfer("A")).await;
+    let expected = Lyrics::Timed { lines: vec![TimedLine { seconds: 1.0, text: "timed".into() }] };
+    assert_eq!(app.service.lyrics(song).await.unwrap(), expected);
+}
+
+#[tokio::test]
+async fn timing_most_versions_agree_on_is_chosen() {
+    let app = App::ready().await;
+    let timed = |text| LyricsRecord { timed: Some(text), ..LyricsRecord::plain("Käfer", "A", "") };
+    app.lyrics.add(timed("[00:01]late\n[00:09]late"));
+    app.lyrics.add(timed("[00:01]agreed\n[00:06]agreed"));
+    app.lyrics.add(timed("[00:01]also agreed\n[00:06]also agreed"));
+    let song = app.add_song(by_käfer("A")).await;
+    assert_eq!(app.service.lyrics(song).await.unwrap().line_times(), [1.0, 6.0]);
+}
+
+#[tokio::test]
+async fn version_closest_in_length_is_chosen() {
+    let app = App::ready().await;
+    let timed = |text, seconds| LyricsRecord {
+        timed: Some(text),
+        seconds,
+        ..LyricsRecord::plain("Käfer", "A", "")
+    };
+    app.lyrics.add(timed("[00:02]longer", 61.5));
+    app.lyrics.add(timed("[00:03]exact", 60.0));
+    let song = app.add_song(by_käfer("A")).await;
+    assert_eq!(app.service.lyrics(song).await.unwrap().line_times(), [3.0]);
+}
+
+#[tokio::test]
+async fn lyrics_in_the_song_are_not_looked_up_online() {
+    let app = App::ready().await;
+    let song = app.add_song(flac(&[("ARTIST", "Käfer"), ("LYRICS", "own")], 60)).await;
+    app.service.lyrics(song).await.unwrap();
+    assert_eq!(app.lyrics.searches(), 0);
+}
+
+#[tokio::test]
+async fn online_lyrics_are_looked_up_once() {
+    let app = App::ready().await;
+    let song = app.add_song(by_käfer("A")).await;
+    app.service.lyrics(song).await.unwrap();
+    app.service.lyrics(song).await.unwrap();
+    assert_eq!(app.lyrics.searches(), 1);
+}
+
+#[tokio::test]
+async fn online_lyrics_of_a_much_longer_recording_are_ignored() {
+    let app = App::ready().await;
+    app.lyrics.add(LyricsRecord { seconds: 300.0, ..LyricsRecord::plain("Käfer", "A", "live") });
+    let song = app.add_song(by_käfer("A")).await;
+    assert_eq!(app.service.lyrics(song).await.unwrap(), Lyrics::None);
+}
+
+#[tokio::test]
+async fn instrumental_has_no_lyrics() {
+    let app = App::ready().await;
+    app.lyrics
+        .add(LyricsRecord { is_instrumental: true, ..LyricsRecord::plain("Käfer", "A", "x") });
+    let song = app.add_song(by_käfer("A")).await;
+    assert_eq!(app.service.lyrics(song).await.unwrap(), Lyrics::None);
+}
+
+#[tokio::test]
+async fn song_without_artist_is_not_looked_up_online() {
+    let app = App::ready().await;
+    let song = app.add_song(titled("A")).await;
+    app.service.lyrics(song).await.unwrap();
+    assert_eq!(app.lyrics.searches(), 0);
+}
+
+#[tokio::test]
+async fn failed_lookup_is_reported() {
+    let app = App::ready().await;
+    app.lyrics.turn_off();
+    let song = app.add_song(by_käfer("A")).await;
+    assert!(matches!(app.service.lyrics(song).await, Err(Error::LyricsLookup(_))));
+}
+
+#[tokio::test]
+async fn failed_lookup_is_tried_again() {
+    let app = App::ready().await;
+    app.lyrics.add(LyricsRecord::plain("Käfer", "A", "later"));
+    app.lyrics.turn_off();
+    let song = app.add_song(by_käfer("A")).await;
+    let _ = app.service.lyrics(song).await;
+    app.lyrics.turn_on();
+    let expected = Lyrics::Plain { text: "later".into() };
+    assert_eq!(app.service.lyrics(song).await.unwrap(), expected);
 }
 
 #[tokio::test]

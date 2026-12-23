@@ -28,7 +28,10 @@ export class Library {
     return this.songs.filter((song) => song.albumId === album);
   }
 
-  /** Shows the saved songs first, then looks for changes on Nextcloud unless that is turned off. */
+  /**
+   * Shows the saved songs first, then looks for changes on Nextcloud unless that is turned off.
+   * An empty library is always scanned: it is new, or was cleared by an update of the app.
+   */
   async open() {
     try {
       await this.#refresh();
@@ -36,7 +39,7 @@ export class Library {
       this.problem = messageFor(error);
     }
     this.isLoaded = true;
-    if (await scansOnOpen()) await this.scan();
+    if (this.songs.length === 0 || (await scansOnOpen())) await this.scan();
   }
 
   async scan() {

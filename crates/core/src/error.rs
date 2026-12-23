@@ -13,6 +13,8 @@ pub enum Error {
         "Can’t reach your Nextcloud. Check that it is on and that you are on the same network."
     )]
     Unreachable(#[source] reqwest::Error),
+    #[error("Lyrics couldn’t be looked up. Check your internet connection and try again.")]
+    LyricsLookup(#[source] reqwest::Error),
     #[error("This server uses a certificate your device doesn’t trust.")]
     UntrustedCertificate { fingerprint: String },
     #[error("Nextcloud no longer accepts this sign-in. Sign out, then sign in again.")]

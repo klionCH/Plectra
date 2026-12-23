@@ -9,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use crate::{Result, albums::StoredSong, tags::Tags};
 
 /// Raise this whenever the tables change. The library is then rebuilt by the next scan.
-const SCHEMA_VERSION: u32 = 3;
+const SCHEMA_VERSION: u32 = 6;
 
 const CREATE_TABLES: &str = "
     DROP TABLE IF EXISTS songs;
@@ -26,7 +26,10 @@ const CREATE_TABLES: &str = "
         album_artist TEXT,
         disc INTEGER,
         track INTEGER,
-        seconds INTEGER
+        seconds INTEGER,
+        lyrics TEXT,
+        online_lyrics TEXT,
+        lyrics_lookup_version INTEGER
     );
     CREATE TABLE folders (path TEXT PRIMARY KEY, etag TEXT NOT NULL);
     CREATE TABLE covers (
@@ -69,6 +72,22 @@ pub struct StoredPlaylist {
     pub is_changed: bool,
 }
 
+/// The lyrics of a song, and what is needed to look them up.
+pub struct StoredLyrics {
+    pub title: String,
+    pub artist: Option<String>,
+    pub seconds: Option<u32>,
+    /// From the song's tags. They win over lyrics found online.
+    pub embedded: Option<String>,
+    pub online: OnlineLyrics,
+}
+
+pub enum OnlineLyrics {
+    NotLookedUp,
+    NotFound,
+    Found(String),
+}
+
 pub struct ScannedSong {
     pub file: StoredFile,
     pub title: String,
@@ -106,10 +125,49 @@ impl Database {
                     disc: row.get(6)?,
                     track: row.get(7)?,
                     seconds: row.get(8)?,
+                    lyrics: None,
                 },
             })
         })?;
         Ok(songs.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// `None` if the song is not in the library. Lyrics looked up in another way than
+    /// `lookup_version` count as not looked up.
+    pub fn lyrics(&self, id: i64, lookup_version: u32) -> Result<Option<StoredLyrics>> {
+        let connection = self.connection();
+        let query = "SELECT title, artist, seconds, lyrics, online_lyrics, lyrics_lookup_version
+                     FROM songs WHERE id = ?1";
+        let lyrics = |row: &Row| {
+            let is_looked_up = row.get::<_, Option<u32>>(5)? == Some(lookup_version);
+            let online = match (is_looked_up, row.get::<_, Option<String>>(4)?) {
+                (false, _) => OnlineLyrics::NotLookedUp,
+                (true, None) => OnlineLyrics::NotFound,
+                (true, Some(text)) => OnlineLyrics::Found(text),
+            };
+            Ok(StoredLyrics {
+                title: row.get(0)?,
+                artist: row.get(1)?,
+                seconds: row.get(2)?,
+                embedded: row.get(3)?,
+                online,
+            })
+        };
+        Ok(connection.query_row(query, [id], lyrics).optional()?)
+    }
+
+    /// `None` remembers that nothing was found, so the song is not looked up again.
+    pub fn save_online_lyrics(
+        &self,
+        id: i64,
+        lyrics: Option<&str>,
+        lookup_version: u32,
+    ) -> Result<()> {
+        self.connection().execute(
+            "UPDATE songs SET online_lyrics = ?2, lyrics_lookup_version = ?3 WHERE id = ?1",
+            params![id, lyrics, lookup_version],
+        )?;
+        Ok(())
     }
 
     pub fn song_file(&self, id: i64) -> Result<Option<StoredFile>> {
@@ -153,12 +211,14 @@ impl Database {
         let ScannedSong { file, title, tags } = song;
         self.connection().execute(
             "INSERT INTO songs
-                (path, etag, size, title, artist, album, album_artist, disc, track, seconds)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                (path, etag, size, title, artist, album, album_artist, disc, track, seconds,
+                 lyrics)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
              ON CONFLICT (path) DO UPDATE SET etag = excluded.etag, size = excluded.size,
                 title = excluded.title, artist = excluded.artist, album = excluded.album,
                 album_artist = excluded.album_artist, disc = excluded.disc,
-                track = excluded.track, seconds = excluded.seconds",
+                track = excluded.track, seconds = excluded.seconds, lyrics = excluded.lyrics,
+                online_lyrics = NULL, lyrics_lookup_version = NULL",
             params![
                 file.path,
                 file.etag,
@@ -169,7 +229,8 @@ impl Database {
                 tags.album_artist,
                 tags.disc,
                 tags.track,
-                tags.seconds
+                tags.seconds,
+                tags.lyrics
             ],
         )?;
         Ok(())

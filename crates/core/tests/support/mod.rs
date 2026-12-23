@@ -3,6 +3,7 @@
 
 mod flac;
 mod memory_keychain;
+mod mock_lyrics;
 mod tls_listener;
 
 use std::{
@@ -27,6 +28,7 @@ use tokio::net::TcpListener;
 
 pub use flac::{flac, flac_with_cover};
 pub use memory_keychain::MemoryKeychain;
+pub use mock_lyrics::{LyricsRecord, MockLyrics};
 use tls_listener::TlsListener;
 
 /// Differs from the user id on purpose: people can sign in with their email address.

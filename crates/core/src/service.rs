@@ -8,10 +8,12 @@ use tokio::{
 use url::Url;
 
 use crate::{
-    Error, LibraryContent, Playlist, PlaylistEntry, Result, ScanProgress, ScanSummary, albums,
+    Error, LibraryContent, Lyrics, Playlist, PlaylistEntry, Result, ScanProgress, ScanSummary,
+    albums,
     covers::Covers,
-    database::Database,
+    database::{Database, OnlineLyrics, StoredLyrics},
     file_cache::FileCache,
+    lyrics_lookup::{LOOKUP_VERSION, LyricsLookup, SongQuery},
     nextcloud::{Account, EntryKind, HttpClient, NextcloudClient, PendingSignIn, find_server},
     playlist_sync::{PlaylistSync, SyncReport},
     playlists::Playlists,
@@ -70,6 +72,7 @@ pub struct MusicService {
     running_scan: Mutex<()>,
     running_sync: Mutex<()>,
     stop_reading: watch::Sender<()>,
+    lyrics_lookup: LyricsLookup,
 }
 
 struct StartedSignIn {
@@ -80,7 +83,12 @@ struct StartedSignIn {
 }
 
 impl MusicService {
-    pub async fn open(folder: &Path, credentials: Arc<dyn CredentialStore>) -> Result<Self> {
+    /// `lyrics_server` is where songs without lyrics in their tags are looked up: LRCLIB.
+    pub async fn open(
+        folder: &Path,
+        credentials: Arc<dyn CredentialStore>,
+        lyrics_server: &Url,
+    ) -> Result<Self> {
         fs::create_dir_all(folder).map_err(|cause| Error::Storage(cause.into()))?;
         let database = Arc::new(Database::open(&folder.join("library.db"))?);
         let client = Arc::new(RwLock::new(None));
@@ -103,6 +111,7 @@ impl MusicService {
             running_scan: Mutex::new(()),
             running_sync: Mutex::new(()),
             stop_reading: watch::Sender::new(()),
+            lyrics_lookup: LyricsLookup::new(lyrics_server)?,
         })
     }
 
@@ -261,6 +270,34 @@ impl MusicService {
 
     pub fn library(&self) -> Result<LibraryContent> {
         Ok(albums::arrange(self.database.songs()?))
+    }
+
+    /// Lyrics in the song's tags come first. Otherwise they are looked up online, once per song
+    /// and way of choosing them.
+    pub async fn lyrics(&self, song: i64) -> Result<Lyrics> {
+        let stored = self.database.lyrics(song, LOOKUP_VERSION)?.ok_or(Error::SongGone)?;
+        if let Some(text) = &stored.embedded {
+            return Ok(Lyrics::parse(text));
+        }
+        let online = match stored.online {
+            OnlineLyrics::NotLookedUp => self.look_up_lyrics(song, &stored).await?,
+            OnlineLyrics::NotFound => None,
+            OnlineLyrics::Found(text) => Some(text),
+        };
+        Ok(online.map_or(Lyrics::None, |text| Lyrics::parse(&text)))
+    }
+
+    /// A song without an artist is not looked up: its title alone would find the wrong song.
+    async fn look_up_lyrics(&self, song: i64, stored: &StoredLyrics) -> Result<Option<String>> {
+        let found = match &stored.artist {
+            Some(artist) => {
+                let query = SongQuery { artist, title: &stored.title, seconds: stored.seconds };
+                self.lyrics_lookup.find(&query).await?
+            }
+            None => None,
+        };
+        self.database.save_online_lyrics(song, found.as_deref(), LOOKUP_VERSION)?;
+        Ok(found)
     }
 
     /// Downloads the song that comes next, so it starts at once and survives a lost connection.
