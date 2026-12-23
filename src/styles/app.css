@@ -199,12 +199,18 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 /* A group of settings: a title, then one row per setting with its control at the end. */
 .setting-group { margin-inline: var(--space-md); }
-.setting-group + .setting-group { margin-top: var(--space-xl); }
-.setting-group__title { max-width: none; padding-block: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); color: var(--color-accent); font-size: var(--text-md); }
+/* Space, not lines, separates the settings. One line starts each group. */
+.setting-group + .setting-group { margin-top: var(--space-2xl); }
+.setting-group__title { max-width: none; padding: var(--space-md) 0 var(--space-xs); border-top: var(--rule-hair) solid var(--color-rule); color: var(--color-accent); font-size: var(--text-md); }
 .setting-group .row { padding-inline: 0; }
 .setting, .preset { min-height: calc(var(--target) + 2 * var(--space-xs)); }
 .setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-md); align-items: center; padding-block: var(--space-xs); }
-.setting--slider { grid-template-columns: minmax(0, 1fr) minmax(0, var(--column-side)); }
+.setting--slider { grid-template-columns: minmax(0, 1fr) auto minmax(0, var(--column-side)); }
+/* Wide enough for "360°" and "100%", so the slider does not move while the value changes. */
+.setting__value { min-width: 4ch; color: var(--color-muted); font-size: var(--text-sm); text-align: end; }
+/* The value beside the slider already follows it. The margin keeps the handle inside the row. */
+.setting .slider { margin-inline: var(--space-xs); }
+.setting .slider__value { display: none; }
 .setting__text { display: grid; gap: var(--space-2xs); overflow-wrap: anywhere; }
 .setting__detail, .setting__keys { color: var(--color-muted); font-family: inherit; font-size: var(--text-sm); }
 .setting__detail { min-height: 1lh; }

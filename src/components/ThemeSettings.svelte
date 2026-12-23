@@ -32,7 +32,7 @@
 
 <section class="setting-group" aria-labelledby="color-presets">
   <h2 class="setting-group__title" id="color-presets">Colors</h2>
-  <ul class="rows">
+  <ul>
     {#each PRESETS as { name, hue, intensity } (name)}
       {const isChosen = $derived(isSameTheme(theme, { hue, intensity }))}
       <li>
@@ -51,12 +51,10 @@
 </section>
 <section class="setting-group" aria-labelledby="own-color">
   <h2 class="setting-group__title" id="own-color">Your own color</h2>
-  <ul class="rows">
+  <ul>
     <li class="setting setting--slider">
-      <span class="setting__text">
-        Color
-        <span class="setting__detail">{formatHue(theme.hue)}</span>
-      </span>
+      <span class="setting__text">Color</span>
+      <span class="setting__value">{formatHue(theme.hue)}</span>
       <Slider
         label="Color"
         value={theme.hue}
@@ -68,10 +66,8 @@
       />
     </li>
     <li class="setting setting--slider">
-      <span class="setting__text">
-        Strength
-        <span class="setting__detail">{formatIntensity(theme.intensity)}</span>
-      </span>
+      <span class="setting__text">Strength</span>
+      <span class="setting__value">{formatIntensity(theme.intensity)}</span>
       <Slider
         label="Strength"
         value={theme.intensity}

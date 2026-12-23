@@ -66,7 +66,7 @@
 {/if}
 <section class="setting-group" aria-labelledby="library-settings">
   <h2 class="setting-group__title" id="library-settings">Library</h2>
-  <ul class="rows">
+  <ul>
     <li class="setting">
       <span class="setting__text">
         Music folder
@@ -100,7 +100,7 @@
 </section>
 <section class="setting-group" aria-labelledby="account-settings">
   <h2 class="setting-group__title" id="account-settings">Account</h2>
-  <ul class="rows">
+  <ul>
     <li class="setting">
       <span class="setting__text">
         Signed in as {settings?.loginName ?? ""}
