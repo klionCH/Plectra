@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accentOf, hueOf, parseTheme } from "./theme.ts";
+import { accentOf, parseTheme, systemAccentOf } from "./theme.ts";
 
 const GREEN = { hue: 142, intensity: 1 };
 
@@ -33,13 +33,25 @@ test("no intensity is grey", () => {
 });
 
 test("pure red has the hue of red in OKLCH", () => {
-  assert.equal(hueOf({ red: 255, green: 0, blue: 0 }), 29);
+  assert.deepEqual(systemAccentOf({ red: 255, green: 0, blue: 0 }), { kind: "color", hue: 29 });
 });
 
 test("a hue below zero turns into one below 360", () => {
-  assert.equal(hueOf({ red: 0, green: 0, blue: 255 }), 264);
+  assert.deepEqual(systemAccentOf({ red: 0, green: 0, blue: 255 }), { kind: "color", hue: 264 });
 });
 
 test("pure green matches the green preset", () => {
-  assert.equal(hueOf({ red: 0, green: 255, blue: 0 }), 142);
+  assert.deepEqual(systemAccentOf({ red: 0, green: 255, blue: 0 }), { kind: "color", hue: 142 });
+});
+
+test("grey has no hue", () => {
+  assert.deepEqual(systemAccentOf({ red: 198, green: 198, blue: 198 }), { kind: "grey" });
+});
+
+test("a grey with a faint tint still counts as grey", () => {
+  assert.deepEqual(systemAccentOf({ red: 198, green: 198, blue: 204 }), { kind: "grey" });
+});
+
+test("a pale color keeps its hue", () => {
+  assert.deepEqual(systemAccentOf({ red: 225, green: 251, blue: 243 }), { kind: "color", hue: 175 });
 });

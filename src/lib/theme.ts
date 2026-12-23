@@ -15,6 +15,8 @@ const STORAGE_KEY = "theme";
 const FOLLOWS_SYSTEM_KEY = "theme-follows-system";
 const MAX_BYTE = 255;
 const DEGREES_PER_RADIAN = 180 / Math.PI;
+/** Below this chroma a color looks grey, and its hue is only rounding noise. */
+const GREY_CHROMA = 0.015;
 const DEFAULT: Theme = { hue: PRESETS[0].hue, intensity: PRESETS[0].intensity };
 
 /**
@@ -80,16 +82,26 @@ export const loadFollowsSystem = (): boolean => localStorage.getItem(FOLLOWS_SYS
 export const saveFollowsSystem = (followsSystem: boolean): void =>
   localStorage.setItem(FOLLOWS_SYSTEM_KEY, String(followsSystem));
 
-/** The hue in OKLCH, which tokens.css uses, rounded to whole degrees. */
-export function hueOf({ red, green, blue }: Rgb): number {
+/** A system color is either grey or has a hue in OKLCH, which tokens.css uses. */
+export type SystemAccent = { kind: "grey" } | { kind: "color"; hue: number };
+
+/** The hue is rounded to whole degrees. */
+export function systemAccentOf(rgb: Rgb): SystemAccent {
+  const { greenRed, blueYellow } = toOklab(rgb);
+  if (Math.hypot(greenRed, blueYellow) < GREY_CHROMA) return { kind: "grey" };
+  const degrees = Math.round(Math.atan2(blueYellow, greenRed) * DEGREES_PER_RADIAN);
+  return { kind: "color", hue: (degrees + MAX_HUE) % MAX_HUE };
+}
+
+/** The two color axes of OKLab; lightness is left out. */
+function toOklab({ red, green, blue }: Rgb): { greenRed: number; blueYellow: number } {
   const [r, g, b] = [red, green, blue].map(toLinear);
   const long = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const medium = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const short = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
   const greenRed = 1.9779984951 * long - 2.428592205 * medium + 0.4505937099 * short;
   const blueYellow = 0.0259040371 * long + 0.7827717662 * medium - 0.808675766 * short;
-  const degrees = Math.round(Math.atan2(blueYellow, greenRed) * DEGREES_PER_RADIAN);
-  return (degrees + MAX_HUE) % MAX_HUE;
+  return { greenRed, blueYellow };
 }
 
 /** Undoes the brightness curve of sRGB. */

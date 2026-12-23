@@ -20,9 +20,10 @@
   const formatIntensity = (intensity: number) => `${Math.round(intensity * 100)}%`;
 
   let ownTheme = $state.raw(loadTheme());
-  const theme = $derived(
-    systemColor.isFollowed ? { ...ownTheme, hue: systemColor.hue ?? ownTheme.hue } : ownTheme,
+  const systemHue = $derived(
+    systemColor.isFollowed && systemColor.accent?.kind === "color" ? systemColor.accent.hue : null,
   );
+  const theme = $derived(systemHue === null ? ownTheme : { ...ownTheme, hue: systemHue });
 
   function preview(changed: Theme) {
     ownTheme = changed;
@@ -34,10 +35,10 @@
     saveTheme(changed);
   }
 
-  /** Turning it off keeps the system's color as the own one, so nothing jumps. */
+  /** Turning it off keeps the last system hue as the own one, so nothing jumps. */
   function followSystem(isOn: boolean) {
-    ownTheme = theme;
     systemColor.choose(isOn);
+    ownTheme = loadTheme();
   }
 </script>
 
@@ -60,7 +61,7 @@
 <section class="setting-group" aria-labelledby="color-presets">
   <h2 class="setting-group__title" id="color-presets">Colors</h2>
   <ul>
-    {#if systemColor.hue !== undefined}
+    {#if systemColor.accent !== undefined}
       <li class="setting">
         <span class="setting__text">Use the system color</span>
         <Switch
@@ -71,7 +72,10 @@
       </li>
     {/if}
     {#if systemColor.isFollowed}
-      {@render strength()}
+      <!-- A grey system color has no strength to choose. -->
+      {#if systemHue !== null}
+        {@render strength()}
+      {/if}
     {:else}
       {#each PRESETS as { name, hue, intensity } (name)}
         {const isChosen = $derived(isSameTheme(theme, { hue, intensity }))}
