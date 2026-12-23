@@ -86,12 +86,9 @@
       </button>
     </li>
     <li class="setting">
-      <span class="setting__text">
-        Scan when the app opens
-        <span class="setting__detail">Finds music added since the last scan</span>
-      </span>
+      <span class="setting__text">Scan at startup</span>
       <Switch
-        label="Scan when the app opens"
+        label="Scan at startup"
         isOn={settings?.scanOnOpen ?? true}
         onChange={changeScanOnOpen}
       />
