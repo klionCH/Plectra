@@ -23,5 +23,6 @@ pub use m3u::PlaylistEntry;
 pub use playlist_sync::{PlaylistConflict, SyncReport};
 pub use playlists::{Playlist, PlaylistItem};
 pub use scanner::{ScanProgress, ScanSummary};
-pub use service::{CredentialStore, LibraryState, MusicService, SignInPage};
+pub use service::{CredentialStore, LibraryState, MusicService, NextcloudSettings, SignInPage};
+pub use settings::ScanTime;
 pub use song::{Album, LibraryContent, Song};

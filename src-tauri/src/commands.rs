@@ -1,6 +1,6 @@
 use plectra_core::{
-    LibraryContent, LibraryState, Playlist, PlaylistEntry, Result, ScanProgress, ScanSummary,
-    SignInPage, SyncReport,
+    LibraryContent, LibraryState, NextcloudSettings, Playlist, PlaylistEntry, Result, ScanProgress,
+    ScanSummary, SignInPage, SyncReport,
 };
 use tauri::{AppHandle, State, ipc::Channel};
 
@@ -53,6 +53,23 @@ pub async fn choose_folder(
     path: String,
 ) -> Result<()> {
     service.get(&app).await?.choose_folder(&path).await
+}
+
+#[tauri::command]
+pub async fn nextcloud_settings(
+    app: AppHandle,
+    service: State<'_, AppService>,
+) -> Result<NextcloudSettings> {
+    service.get(&app).await?.nextcloud_settings()
+}
+
+#[tauri::command]
+pub async fn set_scan_on_open(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    scan_on_open: bool,
+) -> Result<()> {
+    service.get(&app).await?.set_scan_on_open(scan_on_open)
 }
 
 #[tauri::command]

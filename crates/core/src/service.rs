@@ -5,6 +5,7 @@ use tokio::{
     sync::{Mutex, MutexGuard, RwLock, watch},
     task,
 };
+use url::Url;
 
 use crate::{
     Error, LibraryContent, Playlist, PlaylistEntry, Result, ScanProgress, ScanSummary, albums,
@@ -15,7 +16,7 @@ use crate::{
     playlist_sync::{PlaylistSync, SyncReport},
     playlists::Playlists,
     scanner::Scanner,
-    settings::{Settings, SettingsFile},
+    settings::{ScanTime, Settings, SettingsFile},
     songs::Songs,
     stream::{self, Media},
 };
@@ -36,6 +37,17 @@ pub enum LibraryState {
     SignedOut,
     NeedsFolder,
     Ready { stream_url: String },
+}
+
+/// What the settings show about the account and the library.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NextcloudSettings {
+    pub server: Url,
+    pub login_name: String,
+    pub music_folder: Option<String>,
+    pub scan_on_open: bool,
+    pub last_scan: Option<ScanTime>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -176,6 +188,8 @@ impl MusicService {
             user_id: account.user_id.clone(),
             approved_certificate,
             music_folder: None,
+            scan_on_open: true,
+            last_scan: None,
         })
     }
 
@@ -219,13 +233,30 @@ impl MusicService {
 
     pub async fn choose_folder(&self, path: &str) -> Result<()> {
         let _nothing_is_read = self.stop_reading().await;
-        let mut settings = self.settings.load()?.ok_or(Error::SignedOut)?;
-        if settings.music_folder.as_deref() != Some(path) {
-            self.database.clear_library()?;
-            settings.music_folder = Some(path.to_owned());
-            self.settings.save(&settings)?;
+        let settings = self.settings.load()?.ok_or(Error::SignedOut)?;
+        if settings.music_folder.as_deref() == Some(path) {
+            return Ok(());
         }
-        Ok(())
+        self.database.clear_library()?;
+        self.settings.update(|settings| {
+            settings.music_folder = Some(path.to_owned());
+            settings.last_scan = None;
+        })
+    }
+
+    pub fn nextcloud_settings(&self) -> Result<NextcloudSettings> {
+        let settings = self.settings.load()?.ok_or(Error::SignedOut)?;
+        Ok(NextcloudSettings {
+            server: settings.server,
+            login_name: settings.login_name,
+            music_folder: settings.music_folder,
+            scan_on_open: settings.scan_on_open,
+            last_scan: settings.last_scan,
+        })
+    }
+
+    pub fn set_scan_on_open(&self, scan_on_open: bool) -> Result<()> {
+        self.settings.update(|settings| settings.scan_on_open = scan_on_open)
     }
 
     pub fn library(&self) -> Result<LibraryContent> {
@@ -244,10 +275,12 @@ impl MusicService {
         let folder = settings.music_folder.ok_or(Error::NoMusicFolder)?;
         let client = self.client().await?;
         let scanner = Scanner::new(&client, &self.database);
-        tokio::select! {
-            summary = scanner.scan(&folder, on_progress) => summary,
-            _ = stopped.changed() => Err(Error::ScanStopped),
-        }
+        let summary = tokio::select! {
+            summary = scanner.scan(&folder, on_progress) => summary?,
+            _ = stopped.changed() => return Err(Error::ScanStopped),
+        };
+        self.settings.update(|settings| settings.last_scan = Some(ScanTime::now()))?;
+        Ok(summary)
     }
 
     /// Songs that are not in the library are marked as missing.

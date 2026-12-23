@@ -28,7 +28,7 @@ export class Library {
     return this.songs.filter((song) => song.albumId === album);
   }
 
-  /** Shows the saved songs first, then looks for changes on Nextcloud. */
+  /** Shows the saved songs first, then looks for changes on Nextcloud unless that is turned off. */
   async open() {
     try {
       await this.#refresh();
@@ -36,7 +36,7 @@ export class Library {
       this.problem = messageFor(error);
     }
     this.isLoaded = true;
-    await this.scan();
+    if (await scansOnOpen()) await this.scan();
   }
 
   async scan() {
@@ -79,3 +79,13 @@ const skippedMessage = (count: number) =>
   count === 1
     ? "1 song couldn’t be read. Scan again to retry."
     : `${count} songs couldn’t be read. Scan again to retry.`;
+
+/** Scanning is the safe choice when the setting cannot be read: it only looks for changes. */
+async function scansOnOpen(): Promise<boolean> {
+  try {
+    return (await api.nextcloudSettings()).scanOnOpen;
+  } catch (error) {
+    console.warn("The setting for scanning on open could not be read", error);
+    return true;
+  }
+}
