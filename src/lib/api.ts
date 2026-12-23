@@ -127,18 +127,6 @@ export const renamePlaylist = (file: string, name: string) =>
 export const deletePlaylist = (file: string, version: string) =>
   call<void>("delete_playlist", { file, version });
 
-/** Far more than any playlist needs, but it keeps a wrongly chosen film out of the memory. */
-const MAX_PLAYLIST_BYTES = 5_000_000;
-
-export async function importPlaylist(file: File): Promise<Playlist> {
-  if (file.size > MAX_PLAYLIST_BYTES) {
-    const message = "That file is too large for a playlist. Choose one that ends in .m3u or .m3u8.";
-    throw new ApiError("other", message, null, undefined);
-  }
-  const content = Array.from(new Uint8Array(await file.arrayBuffer()));
-  return call("import_playlist", { fileName: file.name, content });
-}
-
 export async function openInBrowser(url: string): Promise<void> {
   try {
     await openUrl(url);

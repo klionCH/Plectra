@@ -23,3 +23,11 @@ export function describeDay(time: Date, now: Date): string {
 }
 
 const isSameDay = (one: Date, other: Date) => one.toDateString() === other.toDateString();
+
+/** A total length in rounded minutes: "25 min", or "1 h 5 min" from an hour on. */
+export function describeLength(totalSeconds: number): string {
+  const minutes = Math.round(totalSeconds / SECONDS_PER_MINUTE);
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
+  if (hours === 0) return `${minutes} min`;
+  return `${hours} h ${minutes % MINUTES_PER_HOUR} min`;
+}
