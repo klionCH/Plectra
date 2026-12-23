@@ -1,7 +1,11 @@
 <script lang="ts">
   import { MediaQuery } from "svelte/reactivity";
   import type { Lyrics } from "../lib/api";
+  import { glideTo } from "../lib/glide";
   import { currentLineIndex } from "../lib/lyrics";
+
+  /** Matches --dur-long in tokens.css, so scrolling and fading end together. */
+  const GLIDE_MS = 420;
 
   let {
     lyrics,
@@ -19,7 +23,8 @@
     const line = box.querySelector<HTMLElement>("[aria-current]");
     if (current < 0 || !line) return;
     const top = line.offsetTop - (box.clientHeight - line.offsetHeight) / 2;
-    box.scrollTo({ top, behavior: reducedMotion.current ? "instant" : "smooth" });
+    if (reducedMotion.current) box.scrollTop = top;
+    else return glideTo(box, top, GLIDE_MS);
   });
 </script>
 
@@ -34,6 +39,7 @@
             type="button"
             class="lyrics__line"
             aria-current={index === current ? "true" : undefined}
+            style:--distance={Math.abs(index - current)}
             onclick={() => onSeek(line.seconds)}
           >
             {line.text}

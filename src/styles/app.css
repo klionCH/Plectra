@@ -371,13 +371,17 @@ ul { margin: 0; padding: 0; list-style: none; }
 /* Lyrics take the place of the cover, so the controls stay where they are. */
 .player > .lyrics { margin-top: auto; }
 .lyrics { position: relative; width: var(--player-width); aspect-ratio: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-md) 0; }
+/* Half the box above and below, so the first and last line can reach the middle too. */
+.lyrics:has(.lyrics__lines) { padding-block: calc(var(--player-width) / 2 - var(--target) / 2); }
 .lyrics__lines { display: grid; margin: 0; padding: 0; list-style: none; }
 /* Each timed line jumps to its place in the song. */
-.lyrics__line { position: relative; width: 100%; min-height: var(--target); padding: var(--space-xs) 0 var(--space-xs) 2ch; border: 0; background: transparent; color: var(--color-muted); font: inherit; text-align: start; cursor: pointer; transition: color var(--dur-short) var(--ease-out); }
+.lyrics__line { position: relative; width: 100%; min-height: var(--target); padding: var(--space-xs) 0 var(--space-xs) 2ch; border: 0; background: transparent; color: var(--color-muted); font: inherit; text-align: start; cursor: pointer; transition: color var(--dur-long) var(--ease-out), opacity var(--dur-long) var(--ease-out); }
+/* Lines fade the further they are from the one being sung. */
+.lyrics__line { opacity: max(0.5, 1 - var(--distance, 0) * 0.15); }
 .lyrics__line:focus-visible { outline-offset: -2px; }
 .lyrics__line[aria-current] { color: var(--color-ink); }
 .lyrics__line[aria-current]::before { content: ">"; position: absolute; left: 0; color: var(--color-accent); }
 @media (hover: hover) {
-  .lyrics__line:hover:not([aria-current]) { color: var(--color-ink-2); }
+  .lyrics__line:hover:not([aria-current]) { color: var(--color-ink-2); opacity: 1; }
 }
 .lyrics__text { max-width: none; color: var(--color-ink-2); white-space: pre-line; }
