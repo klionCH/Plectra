@@ -3,13 +3,14 @@ mod support;
 use std::sync::Arc;
 
 use plectra_core::{Error, MusicService, Playlist, PlaylistConflict, PlaylistEntry, SyncReport};
-use support::{MemoryKeychain, MockNextcloud, flac};
+use support::{MemoryKeychain, MockLyrics, MockNextcloud, flac};
 use tempfile::TempDir;
 
 const FILE: &str = "Playlists/Mix.m3u8";
 
 struct App {
     nextcloud: MockNextcloud,
+    lyrics: MockLyrics,
     keychain: Arc<MemoryKeychain>,
     folder: TempDir,
     service: MusicService,
@@ -25,13 +26,15 @@ impl App {
         }
         let folder = tempfile::tempdir().unwrap();
         let keychain = Arc::new(MemoryKeychain::default());
-        let service = MusicService::open(folder.path(), keychain.clone()).await.unwrap();
+        let lyrics = MockLyrics::start().await;
+        let service =
+            MusicService::open(folder.path(), keychain.clone(), &lyrics.address()).await.unwrap();
         service.start_sign_in(&nextcloud.address(), None).await.unwrap();
         nextcloud.approve_sign_in();
         service.finish_sign_in().await.unwrap();
         service.choose_folder("Music").await.unwrap();
         service.scan(|_| {}).await.unwrap();
-        Self { nextcloud, keychain, folder, service }
+        Self { nextcloud, lyrics, keychain, folder, service }
     }
 
     fn song(&self, title: &str) -> i64 {
@@ -286,7 +289,10 @@ async fn change_waits_for_nextcloud() {
 async fn waiting_change_survives_a_restart() {
     let app = App::ready().await;
     app.service.create_playlist("Mix", &[]).unwrap();
-    let restarted = MusicService::open(app.folder.path(), app.keychain.clone()).await.unwrap();
+    let restarted =
+        MusicService::open(app.folder.path(), app.keychain.clone(), &app.lyrics.address())
+            .await
+            .unwrap();
     assert!(!restarted.playlists().unwrap()[0].is_uploaded);
 }
 

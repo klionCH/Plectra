@@ -79,7 +79,7 @@ pub async fn library(app: AppHandle, service: State<'_, AppService>) -> Result<L
 
 #[tauri::command]
 pub async fn lyrics(app: AppHandle, service: State<'_, AppService>, song: i64) -> Result<Lyrics> {
-    service.get(&app).await?.lyrics(song)
+    service.get(&app).await?.lyrics(song).await
 }
 
 #[tauri::command]

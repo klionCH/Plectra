@@ -9,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use crate::{Result, albums::StoredSong, tags::Tags};
 
 /// Raise this whenever the tables change. The library is then rebuilt by the next scan.
-const SCHEMA_VERSION: u32 = 4;
+const SCHEMA_VERSION: u32 = 5;
 
 const CREATE_TABLES: &str = "
     DROP TABLE IF EXISTS songs;
@@ -27,7 +27,9 @@ const CREATE_TABLES: &str = "
         disc INTEGER,
         track INTEGER,
         seconds INTEGER,
-        lyrics TEXT
+        lyrics TEXT,
+        online_lyrics TEXT,
+        is_lyrics_looked_up INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE folders (path TEXT PRIMARY KEY, etag TEXT NOT NULL);
     CREATE TABLE covers (
@@ -68,6 +70,22 @@ pub struct StoredPlaylist {
     pub content: Vec<u8>,
     /// True if `content` still has to be uploaded.
     pub is_changed: bool,
+}
+
+/// The lyrics of a song, and what is needed to look them up.
+pub struct StoredLyrics {
+    pub title: String,
+    pub artist: Option<String>,
+    pub seconds: Option<u32>,
+    /// From the song's tags. They win over lyrics found online.
+    pub embedded: Option<String>,
+    pub online: OnlineLyrics,
+}
+
+pub enum OnlineLyrics {
+    NotLookedUp,
+    NotFound,
+    Found(String),
 }
 
 pub struct ScannedSong {
@@ -114,11 +132,35 @@ impl Database {
         Ok(songs.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// `None` if the song is not in the library, `Some(None)` if it has no lyrics.
-    pub fn lyrics(&self, id: i64) -> Result<Option<Option<String>>> {
+    /// `None` if the song is not in the library.
+    pub fn lyrics(&self, id: i64) -> Result<Option<StoredLyrics>> {
         let connection = self.connection();
-        let query = "SELECT lyrics FROM songs WHERE id = ?1";
-        Ok(connection.query_row(query, [id], |row| row.get(0)).optional()?)
+        let query = "SELECT title, artist, seconds, lyrics, online_lyrics, is_lyrics_looked_up
+                     FROM songs WHERE id = ?1";
+        let lyrics = |row: &Row| {
+            let online = match (row.get::<_, bool>(5)?, row.get::<_, Option<String>>(4)?) {
+                (false, _) => OnlineLyrics::NotLookedUp,
+                (true, None) => OnlineLyrics::NotFound,
+                (true, Some(text)) => OnlineLyrics::Found(text),
+            };
+            Ok(StoredLyrics {
+                title: row.get(0)?,
+                artist: row.get(1)?,
+                seconds: row.get(2)?,
+                embedded: row.get(3)?,
+                online,
+            })
+        };
+        Ok(connection.query_row(query, [id], lyrics).optional()?)
+    }
+
+    /// `None` remembers that nothing was found, so the song is not looked up again.
+    pub fn save_online_lyrics(&self, id: i64, lyrics: Option<&str>) -> Result<()> {
+        self.connection().execute(
+            "UPDATE songs SET online_lyrics = ?2, is_lyrics_looked_up = 1 WHERE id = ?1",
+            params![id, lyrics],
+        )?;
+        Ok(())
     }
 
     pub fn song_file(&self, id: i64) -> Result<Option<StoredFile>> {
@@ -168,7 +210,8 @@ impl Database {
              ON CONFLICT (path) DO UPDATE SET etag = excluded.etag, size = excluded.size,
                 title = excluded.title, artist = excluded.artist, album = excluded.album,
                 album_artist = excluded.album_artist, disc = excluded.disc,
-                track = excluded.track, seconds = excluded.seconds, lyrics = excluded.lyrics",
+                track = excluded.track, seconds = excluded.seconds, lyrics = excluded.lyrics,
+                online_lyrics = NULL, is_lyrics_looked_up = 0",
             params![
                 file.path,
                 file.etag,
