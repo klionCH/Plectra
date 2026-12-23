@@ -366,3 +366,13 @@ ul { margin: 0; padding: 0; list-style: none; }
 .player__album { min-height: 1lh; color: var(--color-ink-2); font-size: var(--text-sm); }
 .player__error { min-height: 2lh; color: var(--color-error); font-size: var(--text-sm); }
 .player .transport { justify-content: space-between; }
+.player__lyrics-toggle { margin-inline-start: auto; }
+
+/* Lyrics take the place of the cover, so the controls stay where they are. */
+.player > .lyrics { margin-top: auto; }
+.lyrics { position: relative; width: var(--player-width); aspect-ratio: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-md) 0; }
+.lyrics__lines { display: grid; gap: var(--space-xs); margin: 0; padding: 0; list-style: none; }
+.lyrics__line { position: relative; min-height: 1lh; padding-inline-start: 2ch; color: var(--color-muted); transition: color var(--dur-short) var(--ease-out); }
+.lyrics__line[aria-current] { color: var(--color-ink); }
+.lyrics__line[aria-current]::before { content: ">"; position: absolute; left: 0; color: var(--color-accent); }
+.lyrics__text { max-width: none; color: var(--color-ink-2); white-space: pre-line; }

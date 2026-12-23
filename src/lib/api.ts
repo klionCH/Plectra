@@ -52,6 +52,13 @@ export type NextcloudSettings = {
   lastScan: number | null;
 };
 
+/** Timed lines are sorted. A line without text marks a part without singing. */
+export type Lyrics =
+  | { kind: "none" }
+  | { kind: "plain"; text: string }
+  | { kind: "timed"; lines: TimedLine[] };
+export type TimedLine = { seconds: number; text: string };
+
 export type ScanProgress = { done: number; total: number };
 export type ScanSummary = { updated: number; removed: number; skipped: number };
 
@@ -87,6 +94,8 @@ export const nextcloudSettings = () => call<NextcloudSettings>("nextcloud_settin
 export const setScanOnOpen = (scanOnOpen: boolean) => call<void>("set_scan_on_open", { scanOnOpen });
 
 export const libraryContent = () => call<LibraryContent>("library");
+
+export const lyrics = (song: number) => call<Lyrics>("lyrics", { song });
 
 /** Downloads a song ahead of time, so it starts without waiting. */
 export const prepareSong = (song: number) => call<void>("prepare_song", { song });
