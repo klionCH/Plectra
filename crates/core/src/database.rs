@@ -9,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use crate::{Result, albums::StoredSong, tags::Tags};
 
 /// Raise this whenever the tables change. The library is then rebuilt by the next scan.
-const SCHEMA_VERSION: u32 = 5;
+const SCHEMA_VERSION: u32 = 6;
 
 const CREATE_TABLES: &str = "
     DROP TABLE IF EXISTS songs;
@@ -29,7 +29,7 @@ const CREATE_TABLES: &str = "
         seconds INTEGER,
         lyrics TEXT,
         online_lyrics TEXT,
-        is_lyrics_looked_up INTEGER NOT NULL DEFAULT 0
+        lyrics_lookup_version INTEGER
     );
     CREATE TABLE folders (path TEXT PRIMARY KEY, etag TEXT NOT NULL);
     CREATE TABLE covers (
@@ -132,13 +132,15 @@ impl Database {
         Ok(songs.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// `None` if the song is not in the library.
-    pub fn lyrics(&self, id: i64) -> Result<Option<StoredLyrics>> {
+    /// `None` if the song is not in the library. Lyrics looked up in another way than
+    /// `lookup_version` count as not looked up.
+    pub fn lyrics(&self, id: i64, lookup_version: u32) -> Result<Option<StoredLyrics>> {
         let connection = self.connection();
-        let query = "SELECT title, artist, seconds, lyrics, online_lyrics, is_lyrics_looked_up
+        let query = "SELECT title, artist, seconds, lyrics, online_lyrics, lyrics_lookup_version
                      FROM songs WHERE id = ?1";
         let lyrics = |row: &Row| {
-            let online = match (row.get::<_, bool>(5)?, row.get::<_, Option<String>>(4)?) {
+            let is_looked_up = row.get::<_, Option<u32>>(5)? == Some(lookup_version);
+            let online = match (is_looked_up, row.get::<_, Option<String>>(4)?) {
                 (false, _) => OnlineLyrics::NotLookedUp,
                 (true, None) => OnlineLyrics::NotFound,
                 (true, Some(text)) => OnlineLyrics::Found(text),
@@ -155,10 +157,15 @@ impl Database {
     }
 
     /// `None` remembers that nothing was found, so the song is not looked up again.
-    pub fn save_online_lyrics(&self, id: i64, lyrics: Option<&str>) -> Result<()> {
+    pub fn save_online_lyrics(
+        &self,
+        id: i64,
+        lyrics: Option<&str>,
+        lookup_version: u32,
+    ) -> Result<()> {
         self.connection().execute(
-            "UPDATE songs SET online_lyrics = ?2, is_lyrics_looked_up = 1 WHERE id = ?1",
-            params![id, lyrics],
+            "UPDATE songs SET online_lyrics = ?2, lyrics_lookup_version = ?3 WHERE id = ?1",
+            params![id, lyrics, lookup_version],
         )?;
         Ok(())
     }
@@ -211,7 +218,7 @@ impl Database {
                 title = excluded.title, artist = excluded.artist, album = excluded.album,
                 album_artist = excluded.album_artist, disc = excluded.disc,
                 track = excluded.track, seconds = excluded.seconds, lyrics = excluded.lyrics,
-                online_lyrics = NULL, is_lyrics_looked_up = 0",
+                online_lyrics = NULL, lyrics_lookup_version = NULL",
             params![
                 file.path,
                 file.etag,

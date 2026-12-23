@@ -13,7 +13,7 @@ use crate::{
     covers::Covers,
     database::{Database, OnlineLyrics, StoredLyrics},
     file_cache::FileCache,
-    lyrics_lookup::{LyricsLookup, SongQuery},
+    lyrics_lookup::{LOOKUP_VERSION, LyricsLookup, SongQuery},
     nextcloud::{Account, EntryKind, HttpClient, NextcloudClient, PendingSignIn, find_server},
     playlist_sync::{PlaylistSync, SyncReport},
     playlists::Playlists,
@@ -272,9 +272,10 @@ impl MusicService {
         Ok(albums::arrange(self.database.songs()?))
     }
 
-    /// Lyrics in the song's tags come first. Otherwise they are looked up online, once per song.
+    /// Lyrics in the song's tags come first. Otherwise they are looked up online, once per song
+    /// and way of choosing them.
     pub async fn lyrics(&self, song: i64) -> Result<Lyrics> {
-        let stored = self.database.lyrics(song)?.ok_or(Error::SongGone)?;
+        let stored = self.database.lyrics(song, LOOKUP_VERSION)?.ok_or(Error::SongGone)?;
         if let Some(text) = &stored.embedded {
             return Ok(Lyrics::parse(text));
         }
@@ -295,7 +296,7 @@ impl MusicService {
             }
             None => None,
         };
-        self.database.save_online_lyrics(song, found.as_deref())?;
+        self.database.save_online_lyrics(song, found.as_deref(), LOOKUP_VERSION)?;
         Ok(found)
     }
 

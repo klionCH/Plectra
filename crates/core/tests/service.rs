@@ -517,6 +517,31 @@ async fn timed_lyrics_online_are_preferred() {
 }
 
 #[tokio::test]
+async fn timing_most_versions_agree_on_is_chosen() {
+    let app = App::ready().await;
+    let timed = |text| LyricsRecord { timed: Some(text), ..LyricsRecord::plain("Käfer", "A", "") };
+    app.lyrics.add(timed("[00:01]late\n[00:09]late"));
+    app.lyrics.add(timed("[00:01]agreed\n[00:06]agreed"));
+    app.lyrics.add(timed("[00:01]also agreed\n[00:06]also agreed"));
+    let song = app.add_song(by_käfer("A")).await;
+    assert_eq!(app.service.lyrics(song).await.unwrap().line_times(), [1.0, 6.0]);
+}
+
+#[tokio::test]
+async fn version_closest_in_length_is_chosen() {
+    let app = App::ready().await;
+    let timed = |text, seconds| LyricsRecord {
+        timed: Some(text),
+        seconds,
+        ..LyricsRecord::plain("Käfer", "A", "")
+    };
+    app.lyrics.add(timed("[00:02]longer", 61.5));
+    app.lyrics.add(timed("[00:03]exact", 60.0));
+    let song = app.add_song(by_käfer("A")).await;
+    assert_eq!(app.service.lyrics(song).await.unwrap().line_times(), [3.0]);
+}
+
+#[tokio::test]
 async fn lyrics_in_the_song_are_not_looked_up_online() {
     let app = App::ready().await;
     let song = app.add_song(flac(&[("ARTIST", "Käfer"), ("LYRICS", "own")], 60)).await;

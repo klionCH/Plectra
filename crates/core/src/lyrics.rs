@@ -26,6 +26,14 @@ pub struct TimedLine {
 }
 
 impl Lyrics {
+    /// The start of each timed line. Plain lyrics have none.
+    pub fn line_times(&self) -> Vec<f64> {
+        match self {
+            Self::Timed { lines } => lines.iter().map(|line| line.seconds).collect(),
+            _ => Vec::new(),
+        }
+    }
+
     pub fn parse(text: &str) -> Self {
         let text = text.trim_start_matches('\u{feff}').trim();
         if text.is_empty() {
