@@ -4,7 +4,9 @@ mod albums;
 mod covers;
 mod database;
 mod error;
+mod export;
 mod file_cache;
+mod hiby;
 mod lyrics;
 mod lyrics_lookup;
 mod m3u;
@@ -21,6 +23,7 @@ mod stream;
 mod tags;
 
 pub use error::{Error, ErrorKind, Result};
+pub use export::ExportSummary;
 pub use lyrics::{Lyrics, TimedLine};
 pub use lyrics_lookup::LRCLIB_ADDRESS;
 pub use m3u::PlaylistEntry;

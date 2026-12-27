@@ -25,6 +25,10 @@ pub enum Error {
     SignInCancelled,
     #[error("The scan was stopped. Scan again to update your library.")]
     ScanStopped,
+    #[error(
+        "The playlist couldn’t be saved there. Check that the card is still there and try again."
+    )]
+    ExportFailed(#[source] Box<dyn std::error::Error + Send + Sync>),
     #[error("You are not signed in.")]
     SignedOut,
     #[error("Choose your music folder first.")]
