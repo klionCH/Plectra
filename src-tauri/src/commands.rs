@@ -1,6 +1,8 @@
+use std::path::PathBuf;
+
 use plectra_core::{
-    LibraryContent, LibraryState, Lyrics, NextcloudSettings, Playlist, PlaylistEntry, Result,
-    ScanProgress, ScanSummary, SignInPage, SyncReport,
+    ExportSummary, LibraryContent, LibraryState, Lyrics, NextcloudSettings, Playlist,
+    PlaylistEntry, Result, ScanProgress, ScanSummary, SignInPage, SyncReport,
 };
 use tauri::{AppHandle, State, ipc::Channel};
 
@@ -173,6 +175,22 @@ pub async fn import_playlist(
     content: Vec<u8>,
 ) -> Result<Playlist> {
     service.get(&app).await?.import_playlist(&file_name, &content)
+}
+
+/// Phones only let apps write files through the system, which the export cannot do yet.
+#[tauri::command]
+pub fn can_export() -> bool {
+    cfg!(desktop)
+}
+
+#[tauri::command]
+pub async fn export_playlist(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    file: String,
+    target: PathBuf,
+) -> Result<ExportSummary> {
+    service.get(&app).await?.export_playlist(&file, &target)
 }
 
 #[tauri::command]

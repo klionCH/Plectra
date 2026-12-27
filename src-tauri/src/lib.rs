@@ -10,6 +10,7 @@ mod playback;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(keychain::plugin())
         .plugin(playback::plugin())
         .plugin(accent::plugin())
@@ -44,6 +45,8 @@ pub fn run() {
             commands::rename_playlist,
             commands::delete_playlist,
             commands::import_playlist,
+            commands::can_export,
+            commands::export_playlist,
         ])
         .run(tauri::generate_context!())
         .expect("the app window could not be started");
