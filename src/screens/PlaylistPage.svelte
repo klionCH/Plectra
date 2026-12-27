@@ -22,6 +22,8 @@
     onToggle: () => void;
     onRename: () => void;
     onDelete: () => void;
+    /** Missing where exporting is not possible. */
+    onExport: (() => void) | undefined;
     onEdit: (entries: PlaylistEntry[]) => void;
     onRemove: (entry: PlaylistEntry) => void;
   };
@@ -37,6 +39,7 @@
     onToggle,
     onRename,
     onDelete,
+    onExport,
     onEdit,
     onRemove,
   }: Props = $props();
@@ -138,6 +141,17 @@
       >
         <Icon name="delete" />
       </button>
+      {#if onExport}
+        <button
+          type="button"
+          class="icon-button playlist-header__tool"
+          aria-label="Export to HiBy R1"
+          title="Export to HiBy R1"
+          onclick={onExport}
+        >
+          <Icon name="export" />
+        </button>
+      {/if}
     </div>
   </div>
 </header>

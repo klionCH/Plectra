@@ -8,10 +8,11 @@ use tokio::{
 use url::Url;
 
 use crate::{
-    Error, LibraryContent, Lyrics, Playlist, PlaylistEntry, Result, ScanProgress, ScanSummary,
-    albums,
+    Error, ExportSummary, LibraryContent, Lyrics, Playlist, PlaylistEntry, Result, ScanProgress,
+    ScanSummary, albums,
     covers::Covers,
     database::{Database, OnlineLyrics, StoredLyrics},
+    export,
     file_cache::FileCache,
     lyrics_lookup::{LOOKUP_VERSION, LyricsLookup, SongQuery},
     nextcloud::{Account, EntryKind, HttpClient, NextcloudClient, PendingSignIn, find_server},
@@ -371,6 +372,14 @@ impl MusicService {
     pub async fn delete_playlist(&self, file: &str, version: &str) -> Result<()> {
         let _no_sync = self.running_sync.lock().await;
         PlaylistSync::new(&self.client().await?, &self.database).delete(file, version).await
+    }
+
+    /// Saves the playlist at `target` in the format of the HiBy R1. Works without Nextcloud.
+    pub fn export_playlist(&self, file: &str, target: &Path) -> Result<ExportSummary> {
+        let settings = self.settings.load()?.ok_or(Error::SignedOut)?;
+        let music_folder = settings.music_folder.ok_or(Error::NoMusicFolder)?;
+        let playlist = self.local_playlists().find(file)?;
+        export::export(&playlist, &self.database.songs()?, &music_folder, target)
     }
 
     fn local_playlists(&self) -> Playlists<'_> {

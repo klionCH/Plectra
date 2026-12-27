@@ -12,9 +12,11 @@
   import Notice, { type Message } from "../components/Notice.svelte";
   import PlaylistSheet, { type PlaylistTask } from "../components/PlaylistSheet.svelte";
   import SongList from "../components/SongList.svelte";
+  import * as api from "../lib/api";
   import type { Album, Playlist, PlaylistEntry, Song } from "../lib/api";
   import { artistName, groupByArtist } from "../lib/artists";
   import { messageFor, wasCancelled } from "../lib/errors";
+  import { describeExport } from "../lib/export";
   import { behavior } from "../lib/behavior.svelte";
   import { whenIdle } from "../lib/idle";
   import { WIDE_WINDOW } from "../lib/layout";
@@ -55,6 +57,7 @@
   let message = $state.raw<Message | null>(null);
   const playlists = new Playlists((text) => (message = { text, isProblem: true }));
   const isWide = new MediaQuery(WIDE_WINDOW);
+  let canExport = $state(false);
   /** The playlist whose songs the player has, so its page can offer to pause them. */
   let playingPlaylist = $state<string | null>(null);
 
@@ -127,6 +130,7 @@
   }
 
   async function open() {
+    void reportProblems(async () => (canExport = await api.canExport()));
     await reportProblems(() => playlists.load());
     await update(() => library.open());
   }
@@ -166,6 +170,12 @@
     void editPlaylist(file, entries.filter((kept) => kept !== entry));
     message = { text: "Song removed", undo: () => void editPlaylist(file, entries) };
   }
+
+  const exportPlaylist = (playlist: Playlist) =>
+    reportProblems(async () => {
+      const summary = await api.exportPlaylist(playlist);
+      if (summary) message = { text: describeExport(playlist.name, summary.missing) };
+    });
 
   function showAdded(playlist: Playlist) {
     task = null;
@@ -229,6 +239,7 @@
     onToggle={() => player.toggle()}
     onRename={() => (task = { kind: "rename", playlist })}
     onDelete={() => (task = { kind: "delete", playlist })}
+    onExport={canExport ? () => exportPlaylist(playlist) : undefined}
     onEdit={(entries) => {
       // Undoing an earlier change would now also undo this one.
       message = null;

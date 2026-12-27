@@ -1,5 +1,6 @@
 // The only file that talks to the backend. A web version replaces this file.
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 export type Song = {
@@ -126,6 +127,30 @@ export const renamePlaylist = (file: string, name: string) =>
   call<Playlist>("rename_playlist", { file, name });
 export const deletePlaylist = (file: string, version: string) =>
   call<void>("delete_playlist", { file, version });
+
+/** `missing` counts the entries whose song is not in the library. They are left out. */
+export type ExportSummary = { missing: number };
+
+/** False where the app cannot save files where the user chooses, as on phones. */
+export const canExport = () => call<boolean>("can_export");
+
+/**
+ * Saves the playlist for the HiBy R1, which reads `.m3u` files from `playlist_data` on its card.
+ * Undefined if the user closed the file picker without saving.
+ */
+export async function exportPlaylist({ file, name }: Playlist): Promise<ExportSummary | undefined> {
+  let target: string | null;
+  try {
+    target = await save({
+      title: "Save in playlist_data on the memory card",
+      defaultPath: `${name}.m3u`,
+      filters: [{ name: "Playlist", extensions: ["m3u"] }],
+    });
+  } catch (cause) {
+    throw new ApiError("other", "The file picker couldn’t be opened. Try again.", null, cause);
+  }
+  return target ? call<ExportSummary>("export_playlist", { file, target }) : undefined;
+}
 
 export async function openInBrowser(url: string): Promise<void> {
   try {
