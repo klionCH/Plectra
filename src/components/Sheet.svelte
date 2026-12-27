@@ -2,8 +2,17 @@
   import { onMount, type Snippet } from "svelte";
   import { closeOnBack } from "../lib/overlay";
 
-  type Props = { title: string; problem: string; onClose: () => void; children: Snippet };
-  let { title, problem, onClose, children }: Props = $props();
+  type Props = {
+    title: string;
+    /** The one button that does what the sheet is for. Enter presses it too. */
+    action: string;
+    isBusy: boolean;
+    problem: string;
+    onSubmit: () => void;
+    onClose: () => void;
+    children: Snippet;
+  };
+  let { title, action, isBusy, problem, onSubmit, onClose, children }: Props = $props();
 
   let dialog: HTMLDialogElement;
 
@@ -15,6 +24,11 @@
   function closeFromOutside(event: MouseEvent) {
     if (event.target === dialog) dialog.close();
   }
+
+  function submit(event: SubmitEvent) {
+    event.preventDefault();
+    onSubmit();
+  }
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
@@ -25,10 +39,13 @@
   onclose={onClose}
   onclick={closeFromOutside}
 >
-  <div class="sheet__content">
+  <form class="sheet__content" onsubmit={submit}>
     <h2 id="sheet-title" class="sheet__title">{title}</h2>
     {@render children()}
-    <button type="button" class="button button--secondary" onclick={() => dialog.close()}>Cancel</button>
     <p class="sheet__problem" role="alert">{problem}</p>
-  </div>
+    <div class="sheet__actions">
+      <button type="button" class="button" onclick={() => dialog.close()}>Cancel</button>
+      <button type="submit" class="button button--primary" disabled={isBusy}>{action}</button>
+    </div>
+  </form>
 </dialog>
