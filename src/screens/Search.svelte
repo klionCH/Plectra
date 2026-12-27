@@ -12,6 +12,9 @@
     query: string;
     streamUrl: string;
     playingId: number | undefined;
+    loadedAlbumId: number | undefined;
+    isPlaying: boolean;
+    onToggle: () => void;
     onSearch: (query: string) => void;
     onPlay: (songs: Song[], position: number) => void;
     onPlayAlbum: (album: Album) => void;
@@ -23,6 +26,9 @@
     query,
     streamUrl,
     playingId,
+    loadedAlbumId,
+    isPlaying,
+    onToggle,
     onSearch,
     onPlay,
     onPlayAlbum,
@@ -67,7 +73,14 @@
 {/if}
 {#if results.albums.length > 0}
   <h2 class="search__heading">Albums</h2>
-  <AlbumGrid albums={results.albums} {streamUrl} onPlay={onPlayAlbum} />
+  <AlbumGrid
+    albums={results.albums}
+    {streamUrl}
+    {loadedAlbumId}
+    {isPlaying}
+    onPlay={onPlayAlbum}
+    {onToggle}
+  />
 {/if}
 {#if results.songs.length > 0}
   <h2 class="search__heading">Songs</h2>

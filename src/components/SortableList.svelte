@@ -1,5 +1,6 @@
 <script lang="ts" generics="Item">
   import type { Snippet } from "svelte";
+  import ArtistLink from "./ArtistLink.svelte";
   import Icon from "./Icon.svelte";
 
   type Row = {
@@ -22,8 +23,10 @@
     grip?: Snippet<[Row]>;
     /** The row's text instead of its title and artist side by side. */
     cells?: Snippet<[Row]>;
+    /** Wide windows show each row's place in front of it. */
+    isNumbered?: boolean;
   };
-  let { rows, onSelect, onRemove, onMove, onMoved, grip, cells }: Props = $props();
+  let { rows, onSelect, onRemove, onMove, onMoved, grip, cells, isNumbered = false }: Props = $props();
 
   const STEPS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1 };
   const SCROLL_ZONE_PX = 96;
@@ -106,7 +109,15 @@
 
 <ul class="rows" bind:this={list}>
   {#each rows as row, place (row.key)}
-    <li class={["sortable", { "is-dragged": row.key === dragged?.key }]}>
+    <li
+      class={[
+        "sortable",
+        { "sortable--numbered": isNumbered, "is-dragged": row.key === dragged?.key },
+      ]}
+    >
+      {#if isNumbered}
+        <span class="sortable__place" aria-hidden="true">{row.isPlaying ? ">" : place + 1}</span>
+      {/if}
       <button
         type="button"
         class="icon-button sortable__handle"
@@ -120,20 +131,25 @@
           <Icon name="handle" />
         {/if}
       </button>
-      <button
-        type="button"
-        class="row song"
-        disabled={row.isMissing}
+      <div
+        class={["row", "song", "stretch", { "is-missing": row.isMissing }]}
         aria-current={row.isPlaying ? "true" : undefined}
-        onclick={() => onSelect(row.item)}
       >
+        <button
+          type="button"
+          class="stretch__target"
+          aria-label={`Play ${row.title} by ${row.artist}`}
+          aria-current={row.isPlaying ? "true" : undefined}
+          disabled={row.isMissing}
+          onclick={() => onSelect(row.item)}
+        ></button>
         {#if cells}
           {@render cells(row)}
         {:else}
           <span class="song__title">{row.title}</span>
-          <span class="song__artist">{row.artist}</span>
+          <ArtistLink class="song__artist" name={row.artist} />
         {/if}
-      </button>
+      </div>
       <button
         type="button"
         class="icon-button"

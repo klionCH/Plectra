@@ -7,15 +7,19 @@
   import FullPlayer from "../components/FullPlayer.svelte";
   import Lettering from "../components/Lettering.svelte";
   import Icon from "../components/Icon.svelte";
+  import LibraryNav, { LIBRARY_VIEWS, type LibraryView } from "../components/LibraryNav.svelte";
   import MiniPlayer from "../components/MiniPlayer.svelte";
   import MoreMenu from "../components/MoreMenu.svelte";
   import Notice, { type Message } from "../components/Notice.svelte";
+  import PlaylistNav from "../components/PlaylistNav.svelte";
   import PlaylistSheet, { type PlaylistTask } from "../components/PlaylistSheet.svelte";
+  import Sidebar from "../components/Sidebar.svelte";
   import SongList from "../components/SongList.svelte";
   import * as api from "../lib/api";
   import type { Album, Playlist, PlaylistEntry, Song } from "../lib/api";
   import { artistName, groupByArtist } from "../lib/artists";
   import { messageFor, wasCancelled } from "../lib/errors";
+  import { songCount } from "../lib/playlist-entries";
   import { describeExport } from "../lib/export";
   import { behavior } from "../lib/behavior.svelte";
   import { whenIdle } from "../lib/idle";
@@ -44,11 +48,6 @@
   let { player, streamUrl, onChangeFolder, onSignOut }: Props = $props();
 
   const MS_PER_SECOND = 1000;
-  const VIEWS = [
-    { page: "albums", label: "Albums" },
-    { page: "artists", label: "Artists" },
-    { page: "songs", label: "Songs" },
-  ];
 
   const library = new Library();
   const router = new Router();
@@ -62,11 +61,36 @@
   let playingPlaylist = $state<string | null>(null);
 
   const route = $derived(router.route);
-  const isInLibrary = $derived(VIEWS.some((view) => view.page === route.page));
+  const isInLibrary = $derived(LIBRARY_VIEWS.some((view) => view.page === route.page));
   const isInPlaylists = $derived(
     route.page === "playlists" || (route.page === "playlist" && isWide.current),
   );
   const isOverview = $derived(isInLibrary || isInPlaylists);
+  /** Wide windows keep an album or artist beside the views of the library. */
+  const isInLibraryDetail = $derived(
+    isWide.current && (route.page === "album" || route.page === "artist"),
+  );
+  const isInLibraryTab = $derived(isInLibrary || isInLibraryDetail);
+  /** Wide windows show the links of the open tab in a sidebar. Playlists need one to choose from. */
+  const hasSidebar = $derived(
+    isWide.current && (isInLibraryTab || (isInPlaylists && playlists.all.length > 0)),
+  );
+  /** The main links stay at the top. An album or artist beside the sidebar has its own way back. */
+  const hasMainLinks = $derived(isOverview || isInLibraryDetail);
+  /** The view an album or artist belongs to, marked in the sidebar. */
+  const currentView = $derived.by((): LibraryView | undefined => {
+    if (route.page === "album") return "albums";
+    if (route.page === "artist") return "artists";
+    return LIBRARY_VIEWS.find((view) => view.page === route.page)?.page;
+  });
+  /** The playlist in the address. Wide windows show the first one if there is none. */
+  const shownPlaylist = $derived(
+    route.page === "playlist"
+      ? playlists.find(route.file)
+      : isWide.current
+        ? playlists.all[0]
+        : undefined,
+  );
   const openAlbum = $derived(route.page === "album" ? library.album(route.id) : undefined);
   const openSongs = $derived(openAlbum ? library.songsOf(openAlbum.id) : []);
 
@@ -177,14 +201,12 @@
       if (summary) message = { text: describeExport(playlist.name, summary.missing) };
     });
 
-  function showAdded(playlist: Playlist) {
-    task = null;
-    message = { text: `Added to “${playlist.name}”` };
-  }
-
   async function showCreated(playlist: Playlist, songs: number[]) {
-    if (songs.length > 0) return showAdded(playlist);
     task = null;
+    if (songs.length > 0) {
+      message = { text: `Added to “${playlist.name}”` };
+      return;
+    }
     await overlayClosed();
     location.hash = playlistLink(playlist.file);
   }
@@ -223,7 +245,17 @@
     playingPlaylist = null;
   }
   const playAlbum = (album: Album) => play(library.songsOf(album.id), 0);
+
+  const albumCount = (count: number) => (count === 1 ? "1 album" : `${count} albums`);
+  const artistCount = (count: number) => (count === 1 ? "1 artist" : `${count} artists`);
 </script>
+
+{#snippet viewTitle(title: string, count: string)}
+  <header class="view-title">
+    <h1>{title}</h1>
+    <p class="view-title__count">{count}</p>
+  </header>
+{/snippet}
 
 {#snippet playlistPage(playlist: Playlist)}
   {const isLoaded = $derived(playingPlaylist === playlist.file && player.song !== undefined)}
@@ -249,11 +281,11 @@
   />
 {/snippet}
 
-<main class="library">
+<main class={["library", { "library--sidebar": hasSidebar }]}>
   <div class="library__bar">
-    {#if isOverview}
+    {#if hasMainLinks}
       <nav class="views" aria-label="Main">
-        <a class="views__link" href="#/albums" aria-current={isInLibrary ? "page" : undefined}>
+        <a class="views__link" href="#/albums" aria-current={isInLibraryTab ? "page" : undefined}>
           Library
         </a>
         <a
@@ -270,7 +302,7 @@
       </button>
     {/if}
     <div class="library__tools">
-      {#if isOverview}
+      {#if hasMainLinks}
         <a class="icon-button" href={searchLink("")} aria-label="Search" title="Search">
           <Icon name="search" />
         </a>
@@ -286,7 +318,7 @@
   </div>
   {#if isInLibrary}
     <nav class="views views--within" aria-label="Library">
-      {#each VIEWS as view (view.page)}
+      {#each LIBRARY_VIEWS as view (view.page)}
         <a
           class="views__link"
           href={`#/${view.page}`}
@@ -295,101 +327,142 @@
       {/each}
     </nav>
   {/if}
-  <p class={["library__status", { "is-problem": status !== "" && status === library.problem }]} role="status">
-    {status}
-  </p>
-
-  {#if !isPlayerOpen}
-    <MiniPlayer {player} {streamUrl} onOpen={() => (isPlayerOpen = true)} />
+  {#if hasSidebar}
+    <Sidebar>
+      {#if isInPlaylists}
+        <PlaylistNav
+          playlists={playlists.all}
+          chosen={shownPlaylist?.file}
+          {streamUrl}
+          {albumsOf}
+          onChoose={(file) => router.replace(playlistLink(file))}
+          onCreate={() => (task = { kind: "create", songs: [] })}
+        />
+      {:else}
+        <LibraryNav current={currentView} />
+      {/if}
+    </Sidebar>
   {/if}
-
-  {#if route.page === "queue"}
-    <Queue {player} />
-  {:else if route.page === "settings"}
-    <Settings
-      section={route.section}
-      songTotal={library.songs.length}
-      isScanning={library.isScanning}
-      onSwitch={(hash) => router.replace(hash)}
-      onScan={scan}
-      {onChangeFolder}
-      onSignOut={signOut}
-    />
-  {:else if isInPlaylists}
-    <PlaylistsScreen
-      playlists={playlists.all}
-      isChecked={playlists.isChecked}
-      file={route.page === "playlist" ? route.file : undefined}
-      isWide={isWide.current}
-      {streamUrl}
-      {albumsOf}
-      onChoose={(file) => router.replace(playlistLink(file))}
-      onCreate={() => (task = { kind: "create", songs: [] })}
-      page={playlistPage}
-    />
-  {:else if openPlaylist}
-    {@render playlistPage(openPlaylist)}
-  {:else if route.page === "playlist"}
-    <h1 class="library__title">This playlist no longer exists</h1>
-  {:else if library.songs.length === 0}
-    {#if library.isLoaded && !library.isScanning}
-      <section class="library__empty">
-        <h1>No songs found</h1>
-        <button type="button" class="button button--primary" onclick={onChangeFolder}>
-          Choose another folder
-        </button>
-      </section>
+  <div class="library__content">
+    {#if isInLibraryDetail}
+      <button
+        type="button"
+        class="icon-button library__back"
+        aria-label="Back"
+        onclick={() => history.back()}
+      >
+        <Icon name="back" />
+      </button>
     {/if}
-  {:else if route.page === "albums"}
-    <h1 class="visually-hidden">Albums</h1>
-    <AlbumGrid albums={library.albums} {streamUrl} onPlay={playAlbum} />
-    <Lettering />
-  {:else if route.page === "artists"}
-    <h1 class="visually-hidden">Artists</h1>
-    <ArtistList artists={groupByArtist(library.albums)} {streamUrl} />
-  {:else if route.page === "songs"}
-    <h1 class="visually-hidden">Songs</h1>
-    <SongList
-      onAdd={addToPlaylist}
-      songs={library.songs}
-      playingId={player.song?.id}
-      onPlay={(position) => play(library.songs, position)}
-      onPlayNext={playNext}
-    />
-  {:else if route.page === "search"}
-    <Search
-      {library}
-      query={route.query}
-      {streamUrl}
-      playingId={player.song?.id}
-      onSearch={(query) => router.replace(searchLink(query))}
-      onPlay={play}
-      onPlayAlbum={playAlbum}
-      onPlayNext={playNext}
-      onAdd={addToPlaylist}
-    />
-  {:else if route.page === "artist"}
-    <h1 class="library__title">{route.name}</h1>
-    <AlbumGrid
-      albums={library.albums.filter(
-        (album) => artistName(album).toLowerCase() === route.name.toLowerCase(),
-      )}
-      {streamUrl}
-      onPlay={playAlbum}
-    />
-  {:else if openAlbum}
-    <AlbumPage
-      album={openAlbum}
-      songs={openSongs}
-      {streamUrl}
-      playingId={player.song?.id}
-      onPlay={(position) => play(openSongs, position)}
-      onPlayNext={playNext}
-      onAdd={addToPlaylist}
-    />
-  {:else}
-    <h1 class="library__title">This album is no longer in your library</h1>
-  {/if}
+    <p class={["library__status", { "is-problem": status !== "" && status === library.problem }]} role="status">
+      {status}
+    </p>
+
+    {#if !isPlayerOpen}
+      <MiniPlayer {player} {streamUrl} onOpen={() => (isPlayerOpen = true)} />
+    {/if}
+
+    {#if route.page === "queue"}
+      <Queue {player} />
+    {:else if route.page === "settings"}
+      <Settings
+        section={route.section}
+        songTotal={library.songs.length}
+        isScanning={library.isScanning}
+        onSwitch={(hash) => router.replace(hash)}
+        onScan={scan}
+        {onChangeFolder}
+        onSignOut={signOut}
+      />
+    {:else if isInPlaylists}
+      <PlaylistsScreen
+        playlists={playlists.all}
+        isChecked={playlists.isChecked}
+        shown={shownPlaylist}
+        isWide={isWide.current}
+        {streamUrl}
+        {albumsOf}
+        onCreate={() => (task = { kind: "create", songs: [] })}
+        page={playlistPage}
+      />
+    {:else if openPlaylist}
+      {@render playlistPage(openPlaylist)}
+    {:else if route.page === "playlist"}
+      <h1 class="library__title">This playlist no longer exists</h1>
+    {:else if library.songs.length === 0}
+      {#if library.isLoaded && !library.isScanning}
+        <section class="library__empty">
+          <h1>No songs found</h1>
+          <button type="button" class="button button--primary" onclick={onChangeFolder}>
+            Choose another folder
+          </button>
+        </section>
+      {/if}
+    {:else if route.page === "albums"}
+      {@render viewTitle("Albums", albumCount(library.albums.length))}
+      <AlbumGrid
+        albums={library.albums}
+        {streamUrl}
+        loadedAlbumId={player.song?.albumId}
+        isPlaying={player.isPlaying}
+        onPlay={playAlbum}
+        onToggle={() => player.toggle()}
+      />
+      <Lettering />
+    {:else if route.page === "artists"}
+      {const artists = groupByArtist(library.albums)}
+      {@render viewTitle("Artists", artistCount(artists.length))}
+      <ArtistList {artists} {streamUrl} />
+    {:else if route.page === "songs"}
+      {@render viewTitle("Songs", songCount(library.songs.length))}
+      <SongList
+        onAdd={addToPlaylist}
+        songs={library.songs}
+        playingId={player.song?.id}
+        onPlay={(position) => play(library.songs, position)}
+        onPlayNext={playNext}
+      />
+    {:else if route.page === "search"}
+      <Search
+        {library}
+        query={route.query}
+        {streamUrl}
+        playingId={player.song?.id}
+        loadedAlbumId={player.song?.albumId}
+        isPlaying={player.isPlaying}
+        onToggle={() => player.toggle()}
+        onSearch={(query) => router.replace(searchLink(query))}
+        onPlay={play}
+        onPlayAlbum={playAlbum}
+        onPlayNext={playNext}
+        onAdd={addToPlaylist}
+      />
+    {:else if route.page === "artist"}
+      <h1 class="library__title">{route.name}</h1>
+      <AlbumGrid
+        albums={library.albums.filter(
+          (album) => artistName(album).toLowerCase() === route.name.toLowerCase(),
+        )}
+        {streamUrl}
+        loadedAlbumId={player.song?.albumId}
+        isPlaying={player.isPlaying}
+        onToggle={() => player.toggle()}
+        onPlay={playAlbum}
+      />
+    {:else if openAlbum}
+      <AlbumPage
+        album={openAlbum}
+        songs={openSongs}
+        {streamUrl}
+        playingId={player.song?.id}
+        onPlay={(position) => play(openSongs, position)}
+        onPlayNext={playNext}
+        onAdd={addToPlaylist}
+      />
+    {:else}
+      <h1 class="library__title">This album is no longer in your library</h1>
+    {/if}
+  </div>
 </main>
 
 {#if message && !isPlayerOpen}
@@ -402,10 +475,15 @@
   <PlaylistSheet
     {task}
     {playlists}
+    {streamUrl}
+    {albumsOf}
     onTask={(next) => (task = next)}
     onClose={() => (task = null)}
     onCreated={showCreated}
-    onAdded={showAdded}
+    onChosen={(notice) => {
+      task = null;
+      if (notice) message = { text: notice };
+    }}
     {onSignOut}
     onRenamed={async (playlist) => {
       task = null;

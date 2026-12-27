@@ -2,6 +2,7 @@
   import type { Song } from "../lib/api";
   import { artistName } from "../lib/artists";
   import { formatTime } from "../lib/time";
+  import ArtistLink from "./ArtistLink.svelte";
   import Icon from "./Icon.svelte";
   import SongMenu from "./SongMenu.svelte";
 
@@ -19,22 +20,33 @@
   let menu: SongMenu;
 </script>
 
-<ul class="rows">
+<ul class={["rows", { "rows--plain": leading }]}>
   {#each songs as song, position (song.id)}
+    {const isPlaying = $derived(song.id === playingId)}
     <li class="song-entry">
-      <button
-        type="button"
-        class={["row", "song", { "has-leading": leading }]}
-        aria-current={song.id === playingId ? "true" : undefined}
-        onclick={() => onPlay(position)}
+      <div
+        class={["row", "song", "stretch", { "has-leading": leading }]}
+        aria-current={isPlaying ? "true" : undefined}
       >
+        <button
+          type="button"
+          class="stretch__target"
+          aria-label={`Play ${song.title} by ${artistName(song)}`}
+          aria-current={isPlaying ? "true" : undefined}
+          onclick={() => onPlay(position)}
+        ></button>
         {#if leading}
-          <span class="song__leading">{leading(song)}</span>
+          <span class="song__leading" aria-hidden="true">{isPlaying ? ">" : leading(song)}</span>
+          <span class="entry__text">
+            <span class="song__title">{song.title}</span>
+            <ArtistLink class="entry__artist" name={artistName(song)} />
+          </span>
+        {:else}
+          <span class="song__title">{song.title}</span>
+          <ArtistLink class="song__artist" name={artistName(song)} />
         {/if}
-        <span class="song__title">{song.title}</span>
-        <span class="song__artist">{artistName(song)}</span>
         <span class="song__time">{song.seconds === null ? "" : formatTime(song.seconds)}</span>
-      </button>
+      </div>
       <button
         type="button"
         class="icon-button song-entry__more"

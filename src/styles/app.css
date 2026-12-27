@@ -34,6 +34,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: var(--space-xs);
   padding: var(--space-xs) var(--space-lg);
   border: var(--rule-hair) solid transparent;
   text-align: center;
@@ -49,10 +50,25 @@ ul { margin: 0; padding: 0; list-style: none; }
 .icon-button--primary { background: var(--color-accent); color: var(--color-accent-ink); }
 .icon { width: var(--icon); height: var(--icon); fill: currentColor; }
 .row { width: 100%; padding: var(--space-xs) var(--space-md); text-align: start; overflow-wrap: anywhere; }
-.row:focus-visible, .mini__song:focus-visible { outline-offset: -2px; }
+.row:focus-visible { outline-offset: -2px; }
+/*
+ * Clicking anywhere in a stretched area presses its button, which lies over all of it. Links and
+ * other buttons in the area stay on top and keep their own clicks.
+ */
+.stretch { position: relative; }
+.stretch__target { position: absolute; inset: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.stretch__target:focus-visible { outline-offset: -2px; }
+.stretch :is(a, button):not(.stretch__target) { position: relative; z-index: 1; }
+.artist-link, .album-link, .mini__title { text-decoration: none; }
+/* Only the name itself is a link. The space after it belongs to the area around it. */
+.artist-link, .album-link, .mini__title { justify-self: start; max-width: 100%; }
 :disabled { opacity: 0.55; cursor: not-allowed; }
+/* A playlist entry whose song is not in the library. */
+.song.is-missing { opacity: 0.55; }
+.stretch__target:disabled { opacity: 1; }
 @media (hover: hover) {
-  .icon-button:hover:not(:disabled), .row:hover:enabled, .mini__song:hover:enabled { background: var(--color-paper-3); }
+  .icon-button:hover:not(:disabled), .row:hover:enabled, .mini__song.stretch:hover { background: var(--color-paper-3); }
+  .artist-link:hover, .album-link:hover, .mini__title:hover { color: var(--color-accent); }
   .button--primary:hover:enabled { border-color: var(--color-ink); background: var(--color-ink); }
   .button--secondary:hover:enabled { border-color: var(--color-ink); background: var(--color-paper-3); }
   .icon-button--primary:hover:enabled { background: var(--color-ink); }
@@ -107,13 +123,12 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 /* The library */
 .library {
-  max-width: var(--column-list);
-  margin-inline: auto;
   padding-bottom: calc(var(--mini-player) + var(--space-lg) + env(safe-area-inset-bottom));
 }
 .library__bar { display: flex; align-items: center; justify-content: space-between; padding: var(--space-xs) var(--space-md) 0; }
 /* The arrow, not its larger touch target, lines up with the content. */
 .library__bar > .icon-button { margin-inline-start: calc((var(--icon) - var(--target)) / 2 - var(--space-2xs)); }
+.library__back { margin-inline-start: calc(var(--space-md) + (var(--icon) - var(--target)) / 2 - var(--space-2xs)); }
 .library__tools { display: flex; }
 .library__status { max-width: none; min-height: calc(1lh + var(--space-md)); padding: var(--space-xs) var(--space-md); color: var(--color-muted); font-size: var(--text-sm); }
 .library__status.is-problem { color: var(--color-error); }
@@ -126,18 +141,83 @@ ul { margin: 0; padding: 0; list-style: none; }
 .views--within .views__link[aria-current] { border-color: transparent; }
 .views__link[aria-current] { border-bottom-color: var(--color-accent); color: var(--color-ink); }
 
+/* The heading of a library view. Phones show the view in the links above instead. */
+.view-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-xs) var(--space-lg); padding: 0 var(--space-md) var(--space-lg); }
+.view-title h1 { font-size: var(--text-3xl); }
+.view-title__count { color: var(--color-muted); }
+
+/* Wide windows show the links of the open tab in a sidebar: the views of the library, or the playlists. */
+.sidebar__link { display: grid; grid-template-columns: var(--icon) minmax(0, 1fr); gap: var(--space-md); align-items: center; color: var(--color-ink-2); text-decoration: none; }
+.sidebar__link[aria-current] { background: var(--color-accent-wash); color: var(--color-ink); }
+@media (width < 60rem) {
+  /* Wide windows give the playlist its margin through the column it stands in. */
+  .playlist-header ~ .rows { margin-inline: var(--space-md); }
+  .view-title { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (min-width: 60rem) {
+  /* Only the content scrolls. The bar and the sidebar stay fixed, and the content leaves room. */
+  .library--sidebar {
+    --bar-height: calc(var(--space-xs) + var(--target));
+    padding-top: var(--bar-height);
+    padding-left: calc(var(--column-side) + var(--space-xl));
+  }
+  .library--sidebar > .library__bar { position: fixed; inset: 0 0 auto; z-index: var(--z-sticky); background: var(--color-paper); }
+  /* The same dots as behind the page, at the same place, so the bar does not show as a band. */
+  .library--sidebar > .library__bar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(circle, var(--dots) 1px, transparent 1.5px) 0 0 / var(--dot-spacing) var(--dot-spacing);
+    -webkit-mask: var(--vignette) 0 0 / 100vw 100dvh no-repeat;
+    mask: var(--vignette) 0 0 / 100vw 100dvh no-repeat;
+    pointer-events: none;
+  }
+  .library--sidebar > .views--within { display: none; }
+  /*
+   * Reaches down to the mini player. The links take the top half and scroll there when they do not
+   * fit, so the lettering in the bottom half is the same on every tab.
+   */
+  .sidebar {
+    position: fixed;
+    inset: var(--bar-height) auto calc(var(--mini-player) + env(safe-area-inset-bottom)) 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    width: var(--column-side);
+    padding: var(--space-lg) 0 0 var(--space-md);
+  }
+  .sidebar__content { display: grid; gap: var(--space-xs); align-content: start; overflow-y: auto; }
+  .sidebar__links { display: grid; gap: var(--space-xs); }
+  /*
+   * Turned to read upwards, in the bottom left corner. Unturned it is 126em wide and 28em high
+   * (25 lines of 1.12em), so it is clipped to keep that width out of the layout.
+   */
+  .sidebar > .lettering { position: relative; margin: 0; padding: var(--space-lg) 0 var(--space-lg) var(--space-md); overflow: hidden; container-type: size; }
+  .sidebar .lettering__art { position: absolute; font-size: min(100cqh / 252, 100cqw / 56); transform: translateY(100cqh) rotate(-90deg); transform-origin: top left; }
+  /* Phones show it below the albums instead. */
+  .library__content > .lettering { display: none; }
+  /* In the sidebar the playlists look like its other links. */
+  .sidebar .rows { display: grid; gap: var(--space-xs); border: 0; }
+  .sidebar .rows > li { border: 0; }
+  .sidebar .playlist { padding-inline: var(--space-md); }
+  .sidebar .playlists__heading { padding-left: var(--space-md); }
+  .sidebar .playlist[aria-current] .playlist__name::before { content: none; }
+}
+
 /* Items outside the window are not drawn, which keeps large libraries fast. */
 .albums { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: var(--space-lg) var(--space-md); padding: 0 var(--space-md); }
 .albums > li { content-visibility: auto; contain-intrinsic-size: auto 176px auto 232px; }
 /* The lettering is 180 columns of 0.7em each. Its text size makes it as wide as the albums above. */
-.lettering { container-type: inline-size; margin-top: var(--space-3xl); padding: 0 var(--space-md); }
+.lettering { container-type: inline-size; margin-top: var(--space-3xl); padding: 0 var(--space-md); -webkit-user-select: none; user-select: none; }
 .lettering__art { margin: 0; color: var(--color-accent); font-family: var(--font-body); font-stretch: normal; font-size: calc(100cqi / 126); line-height: 1.12; }
 .lettering__edge { color: color-mix(in oklab, var(--color-accent) 40%, transparent); }
 .album { display: grid; align-content: start; }
 .album__cover { position: relative; display: grid; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--color-ink); cursor: pointer; }
-.album__play { position: absolute; inset: 0; display: grid; place-content: center; place-items: center; opacity: 0; }
-.album__play .icon { box-sizing: content-box; width: var(--space-xl); height: var(--space-xl); padding: var(--space-md); background: var(--color-veil); }
-.album__cover:focus-visible .album__play { opacity: 1; }
+.album__play { position: absolute; inset: 0; display: grid; place-items: center; color: var(--color-accent); opacity: 0; }
+.album__play > .icon { width: var(--space-xl); height: var(--space-xl); }
+/* Pointed at, and while its album is in the player, the cover darkens behind the icon. The album
+ * in the player keeps it, so it can be paused right there. */
+.album__cover:focus-visible .album__play, .album__cover.is-loaded .album__play { background: var(--color-veil); opacity: 1; }
 .album__text { display: grid; gap: var(--space-2xs); min-height: var(--target); padding-top: var(--space-xs); color: var(--color-ink); text-decoration: none; }
 .album__cover:focus-visible, .album__text:focus-visible { outline-offset: -2px; }
 .album__title, .album__artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -148,15 +228,19 @@ ul { margin: 0; padding: 0; list-style: none; }
 .rows--inset { margin-inline: var(--space-md); }
 .rows--inset .row { padding-inline: 0; }
 .rows > li { content-visibility: auto; contain-intrinsic-block-size: auto var(--target); border-bottom: var(--rule-hair) solid var(--color-rule); }
+/* Space alone separates the rows, as in the songs of an album. */
+.rows--plain, .rows--plain > li { border: 0; }
 
 .artist { display: grid; grid-template-columns: var(--target) minmax(0, 1fr) auto; gap: var(--space-md); align-items: center; text-decoration: none; }
 .artist__count { color: var(--color-muted); font-size: var(--text-sm); }
 
 .song { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-md); align-items: center; }
-/* Only albums number their songs. On phones the album header names the artist, so the title gets the room. */
+/* Only albums number their songs, like a table. The playing song shows ">" instead of its number. */
 .song.has-leading { grid-template-columns: 3ch minmax(0, 1fr); }
-.song.has-leading .song__artist { display: none; }
-.song > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.song-entry:has(.has-leading[aria-current]) { background: transparent; }
+.song.has-leading[aria-current] :is(.song__leading, .song__title) { color: var(--color-accent); }
+.song.has-leading[aria-current] .song__title::before { content: none; }
+.song > :is(span, a) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .song__leading, .song__artist, .song__time { color: var(--color-muted); font-size: var(--text-sm); }
 .song__time { display: none; text-align: end; }
 .song-entry:has([aria-current]) { background: var(--color-accent-wash); }
@@ -168,17 +252,19 @@ ul { margin: 0; padding: 0; list-style: none; }
 .album-header h1 { font-size: var(--text-lg); }
 .link { display: inline-grid; align-items: center; min-height: var(--target); color: var(--color-ink-2); text-decoration-style: dotted; }
 
-@media (min-width: 45rem) {
+@media (min-width: 60rem) {
   .song { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 8ch; }
-  .song.has-leading { grid-template-columns: 3ch minmax(0, 3fr) minmax(0, 2fr) 8ch; }
-  .song.has-leading .song__artist { display: block; }
+  .song.has-leading { grid-template-columns: 3ch minmax(0, 1fr) 8ch; }
   .song__time { display: block; }
   .album-header { grid-template-columns: 256px minmax(0, 1fr); gap: var(--space-lg); }
   .album-header h1 { font-size: var(--text-2xl); }
 }
 @media (hover: hover) {
   .views__link:hover, .link:hover, .album__text:hover .album__title { color: var(--color-accent); }
-  .album__cover:hover .album__play { opacity: 1; }
+  .album__cover:hover .album__play { opacity: 1; background: var(--color-veil); }
+  /* A row lights up as a whole, not only the part under the pointer. */
+  .rows > :is(.sortable, .song-entry):not(.is-dragged):hover { background: var(--color-paper-3); }
+  :is(.sortable, .song-entry):hover :is(.row, .icon-button) { background: transparent; }
 }
 
 .song-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
@@ -188,11 +274,10 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 /* Playlists */
 .playlist__count, .album-header__count, .playlist-header__count { color: var(--color-muted); font-size: var(--text-sm); }
-/* Wide windows show the list of playlists beside the chosen one. */
-.playlists { display: grid; gap: var(--space-lg); padding-inline: var(--space-md); }
-.playlists__side { display: grid; gap: var(--space-md); align-content: start; }
-.playlists__side > .button { justify-self: start; }
-.playlists__page { display: none; }
+.playlists { display: grid; gap: var(--space-md); align-content: start; padding-inline: var(--space-md); }
+.playlists__heading { display: flex; align-items: center; justify-content: space-between; }
+.playlists__title { max-width: none; color: var(--color-muted); font-size: var(--text-sm); font-weight: inherit; }
+.playlists__page { padding-inline: var(--space-md); }
 .playlists-empty { display: grid; place-items: center; min-height: 50dvh; }
 .playlist { display: grid; grid-template-columns: var(--space-xl) minmax(0, 1fr); gap: var(--space-md); align-items: center; padding-inline: var(--space-xs); text-decoration: none; }
 .playlist__text { display: grid; gap: var(--space-2xs); min-width: 0; }
@@ -208,34 +293,29 @@ ul { margin: 0; padding: 0; list-style: none; }
 .playlist-header__text { display: grid; gap: var(--space-xs); justify-items: start; min-width: 0; }
 .playlist-header h1 { max-width: none; font-size: var(--text-lg); overflow-wrap: anywhere; }
 .playlist-header__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); margin-top: var(--space-xs); }
-.playlist-header__tool { color: var(--color-muted); }
 .playlists__page .playlist-header { padding-inline: 0; }
 /* Playlist songs show their cover, which is also what drags them, and their album and length. */
 .sortable__handle > .cover { width: var(--space-xl); }
 .sortable .song:has(.entry__text) { grid-template-columns: minmax(0, 1fr) auto; }
+/* Rows with title and artist above each other stay close together, still as high as a touch target. */
+.song:has(> .entry__text) { padding-block: var(--space-2xs); }
 .entry__text { display: grid; gap: var(--space-2xs); min-width: 0; }
-.entry__text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entry__text > :is(span, a) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .entry__artist, .entry__album, .entry__time { color: var(--color-muted); font-size: var(--text-sm); }
 .entry__album { display: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .entry__time { text-align: end; }
-@media (min-width: 45rem) {
-  .playlists { grid-template-columns: var(--column-side) minmax(0, 1fr); gap: var(--space-xl); }
-  .playlists__side > .button { justify-self: stretch; }
-  .playlists__page { display: block; }
-  .playlist-header { grid-template-columns: calc(2 * var(--space-2xl)) minmax(0, 1fr); gap: var(--space-lg); }
-  .playlist-header h1 { font-size: var(--text-2xl); }
+@media (min-width: 60rem) {
+  .playlist-header { grid-template-columns: calc(2.5 * var(--space-2xl)) minmax(0, 1fr); gap: var(--space-lg); }
+  .playlist-header h1 { font-size: var(--text-3xl); }
   .sortable .song:has(.entry__text) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 8ch; }
   .entry__album { display: block; }
-}
-@media (hover: hover) {
-  .playlist-header__tool:hover { color: var(--color-ink); }
 }
 
 /* Settings */
 .settings__section { display: flex; align-items: center; text-decoration: none; }
 .preset[aria-pressed="true"], .settings__section[aria-current] { background: var(--color-accent-wash); }
 .preset[aria-pressed="true"] .preset__name::before, .settings__section[aria-current] .settings__name::before { content: "> "; color: var(--color-accent); }
-@media (min-width: 45rem) {
+@media (min-width: 60rem) {
   .settings { display: grid; grid-template-columns: var(--column-side) minmax(0, 1fr); gap: var(--space-xl); align-items: start; }
 }
 /* A group of settings: a title, then one row per setting with its control at the end. */
@@ -260,7 +340,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .preset { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-md); align-items: center; }
 .preset__color { width: var(--space-lg); height: var(--space-lg); }
 /* Beside the list of sections, the rows start at the column's edge. */
-@media (min-width: 45rem) {
+@media (min-width: 60rem) {
   .setting-group { margin-inline-start: 0; }
 }
 
@@ -283,10 +363,30 @@ ul { margin: 0; padding: 0; list-style: none; }
 /* A sheet asks for one thing on top of the page */
 .sheet { width: min(100% - 2 * var(--space-md), var(--column-narrow)); max-height: calc(100dvh - 2 * var(--space-lg)); margin: auto; padding: 0; overflow: auto; }
 .sheet::backdrop { background: var(--color-scrim); }
-.sheet__content { display: grid; gap: var(--space-md); padding: var(--space-lg) var(--space-md); }
-.sheet__title { font-size: var(--text-lg); }
-.sheet__form { display: grid; gap: var(--space-md); }
-.sheet__list { max-height: 50dvh; overflow-y: auto; }
+.sheet__content { display: grid; gap: var(--space-md); padding: var(--space-lg); }
+.sheet__title { padding-bottom: var(--space-xs); font-size: var(--text-lg); }
+/* Cancel, then the one action the sheet is for, at the end. */
+.sheet__actions { display: flex; justify-content: flex-end; gap: var(--space-xs); }
+.field { display: grid; gap: var(--space-xs); }
+.field__label { color: var(--color-muted); font-size: var(--text-sm); }
+
+/* Playlists to choose, with a box to tick on each. The rows reach the edges of the sheet. */
+.choices { display: grid; max-height: 50dvh; margin-inline: calc(-1 * var(--space-lg)); overflow-y: auto; }
+.choice { display: grid; grid-template-columns: var(--space-xl) minmax(0, 1fr) auto; gap: var(--space-md); align-items: center; min-height: var(--target); padding-inline: var(--space-lg); cursor: pointer; }
+/* The plus takes the place of a cover, at exactly its size. */
+.choice > .cover, .choice > .mosaic, .choice__new { width: var(--space-xl); height: var(--space-xl); }
+.choice__new { display: grid; place-items: center; background: var(--color-paper-3); }
+.choice__new > .icon { width: var(--space-md); height: var(--space-md); }
+.choice__text { display: grid; gap: var(--space-2xs); min-width: 0; }
+.choice__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice__count { color: var(--color-muted); font-size: var(--text-sm); }
+.check { display: grid; place-items: center; width: var(--icon); height: var(--icon); border: 2px solid var(--color-muted); color: transparent; }
+.check > .icon { width: 100%; height: 100%; }
+:checked + .check { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
+:root:not([data-input="pointer"]) :focus-visible + .check { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (hover: hover) {
+  .choice:hover { background: var(--color-paper-3); }
+}
 /* Takes room only when there is something to say, so the sheet ends with its last button. */
 .sheet__problem { color: var(--color-error); font-size: var(--text-sm); }
 .sheet__problem:empty { display: none; }
@@ -321,12 +421,22 @@ ul { margin: 0; padding: 0; list-style: none; }
 .sortable__handle { cursor: grab; touch-action: none; }
 .sortable:has([aria-current]), .sortable.is-dragged { background: var(--color-accent-wash); }
 .sortable.is-dragged .sortable__handle { cursor: grabbing; color: var(--color-accent); }
+/* Wide windows number the rows. The playing row then shows ">" instead of its number. */
+.sortable__place { display: none; }
+@media (min-width: 60rem) {
+  .sortable--numbered { grid-template-columns: 3ch var(--target) minmax(0, 1fr) var(--target); align-items: center; }
+  .sortable__place { display: block; color: var(--color-muted); font-size: var(--text-sm); }
+  .sortable--numbered:has([aria-current]):not(.is-dragged) { background: transparent; }
+  .sortable--numbered:has([aria-current]) .sortable__place,
+  .sortable--numbered .song[aria-current] .song__title { color: var(--color-accent); }
+  .sortable--numbered .song[aria-current] .song__title::before { content: none; }
+}
 
 /* The menu for secondary actions */
-.more { position: relative; }
+/* Placed next to its button when it opens. */
 .more__menu {
   position: fixed;
-  inset: calc(var(--space-md) + var(--target)) max(var(--space-md), calc((100% - var(--column-list)) / 2 + var(--space-md))) auto auto;
+  inset: auto;
   width: max-content;
   margin: 0;
   padding: var(--space-xs) 0;
@@ -348,7 +458,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .slider__carrier { position: absolute; inset: 0; pointer-events: none; transform: translateX(calc(var(--filled) * 100%)); }
 .slider__handle { position: absolute; inset: calc(50% - var(--space-md) / 2) auto auto calc(var(--space-md) / -2); width: var(--space-md); height: var(--space-md); background: var(--color-accent); }
 .slider__value { position: absolute; bottom: calc(50% + var(--space-md)); left: 0; padding: var(--space-2xs) var(--space-xs); border: var(--rule-hair) solid var(--color-rule-2); background: var(--color-paper-3); color: var(--color-ink); font-size: var(--text-sm); line-height: 1.2; white-space: nowrap; transform: translateX(-50%); }
-.slider:has(:focus-visible) .slider__handle { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+:root:not([data-input="pointer"]) .slider:has(:focus-visible) .slider__handle { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 /* The mini player. On a phone it shows only a progress line; seeking and volume are one tap away. */
 .mini {

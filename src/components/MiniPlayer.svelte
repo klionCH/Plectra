@@ -2,7 +2,8 @@
   import { coverUrl } from "../lib/api";
   import { artistName } from "../lib/artists";
   import type { Player } from "../lib/player.svelte";
-  import { QUEUE_LINK } from "../lib/routes";
+  import { albumLink, QUEUE_LINK } from "../lib/routes";
+  import ArtistLink from "./ArtistLink.svelte";
   import Cover from "./Cover.svelte";
   import Icon from "./Icon.svelte";
   import SeekBar from "./SeekBar.svelte";
@@ -18,17 +19,19 @@
 <section class="mini glass" aria-label="Player">
   <span class="mini__progress" style:--filled={progress}></span>
   {#if player.song}
-    <button type="button" class="mini__song" aria-label="Open player" onclick={onOpen}>
+    <div class="mini__song stretch">
+      <button type="button" class="stretch__target" aria-label="Open player" onclick={onOpen}
+      ></button>
       <Cover url={coverUrl(streamUrl, player.song.albumId)} title={player.song.title} />
       {#if player.error}
         <span class="mini__error" role="alert">{player.error}</span>
       {:else}
         <span class="mini__text">
-          <span class="mini__title">{player.song.title}</span>
-          <span class="mini__artist">{artistName(player.song)}</span>
+          <a class="mini__title" href={albumLink(player.song.albumId)}>{player.song.title}</a>
+          <ArtistLink class="mini__artist" name={artistName(player.song)} />
         </span>
       {/if}
-    </button>
+    </div>
   {:else}
     <p class="mini__song mini__artist">Choose a song to play</p>
   {/if}

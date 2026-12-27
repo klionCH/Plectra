@@ -1,11 +1,14 @@
 <script lang="ts">
   import Cover from "../components/Cover.svelte";
   import CoverMosaic from "../components/CoverMosaic.svelte";
+  import ArtistLink from "../components/ArtistLink.svelte";
   import Icon from "../components/Icon.svelte";
+  import MoreMenu from "../components/MoreMenu.svelte";
   import SortableList from "../components/SortableList.svelte";
   import { coverUrl, type Playlist, type PlaylistEntry, type Song } from "../lib/api";
   import type { Library } from "../lib/library.svelte";
   import { describe, moved, songCount } from "../lib/playlist-entries";
+  import { albumLink } from "../lib/routes";
   import { describeLength, formatTime } from "../lib/time";
 
   type Props = {
@@ -64,6 +67,12 @@
       ...describe(entry, songOf(entry)),
     })),
   );
+  /** Deleting comes last, away from the others. */
+  const actions = $derived([
+    { label: "Rename", run: onRename },
+    ...(onExport ? [{ label: "Export to HiBy R1", run: onExport }] : []),
+    { label: "Delete", run: onDelete },
+  ]);
   const totalSeconds = $derived(songs.reduce((total, song) => total + (song.seconds ?? 0), 0));
 
   function keyOf(entry: PlaylistEntry): number {
@@ -93,9 +102,19 @@
   {const song = $derived(songOf(row.item))}
   <span class="entry__text">
     <span class="song__title">{row.title}</span>
-    <span class="entry__artist">{row.artist}</span>
+    {#if song}
+      <ArtistLink class="entry__artist" name={row.artist} />
+    {:else}
+      <span class="entry__artist">{row.artist}</span>
+    {/if}
   </span>
-  <span class="entry__album">{song ? (library.album(song.albumId)?.title ?? "") : ""}</span>
+  {#if song}
+    <a class="entry__album album-link" href={albumLink(song.albumId)}>
+      {library.album(song.albumId)?.title ?? ""}
+    </a>
+  {:else}
+    <span class="entry__album"></span>
+  {/if}
   <span class="entry__time">{song?.seconds ? formatTime(song.seconds) : ""}</span>
 {/snippet}
 
@@ -113,6 +132,7 @@
         disabled={songs.length === 0}
         onclick={play}
       >
+        <Icon name={isPlaying ? "pause" : "play"} />
         {isPlaying ? "Pause" : "Play"}
       </button>
       <button
@@ -121,37 +141,10 @@
         disabled={songs.length === 0}
         onclick={() => onShuffle(songs)}
       >
+        <Icon name="shuffle" />
         Shuffle
       </button>
-      <button
-        type="button"
-        class="icon-button playlist-header__tool"
-        aria-label="Rename playlist"
-        title="Rename playlist"
-        onclick={onRename}
-      >
-        <Icon name="rename" />
-      </button>
-      <button
-        type="button"
-        class="icon-button playlist-header__tool"
-        aria-label="Delete playlist"
-        title="Delete playlist"
-        onclick={onDelete}
-      >
-        <Icon name="delete" />
-      </button>
-      {#if onExport}
-        <button
-          type="button"
-          class="icon-button playlist-header__tool"
-          aria-label="Export to HiBy R1"
-          title="Export to HiBy R1"
-          onclick={onExport}
-        >
-          <Icon name="export" />
-        </button>
-      {/if}
+      <MoreMenu {actions} />
     </div>
   </div>
 </header>
@@ -162,6 +155,7 @@
     {rows}
     {grip}
     {cells}
+    isNumbered
     onSelect={(entry) => onPlay(songs, playable.indexOf(entry))}
     {onRemove}
     onMove={(entry, place) => (draft = moved(entries, entry, place))}

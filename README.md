@@ -12,4 +12,6 @@ Plectra is made with [Tauri](https://tauri.app), so it can be built for the devi
 
 ![Albums](docs/screenshots/albums.png)
 
+![Playlist](docs/screenshots/playlist-wide.png)
+
 ![Player](docs/screenshots/player.png)
