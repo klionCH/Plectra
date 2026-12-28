@@ -193,7 +193,7 @@ ul { margin: 0; padding: 0; list-style: none; }
    * (25 lines of 1.12em), so it is clipped to keep that width out of the layout.
    */
   .sidebar > .lettering { position: relative; margin: 0; padding: var(--space-lg) 0 var(--space-lg) var(--space-md); overflow: hidden; container-type: size; }
-  .sidebar .lettering__art { position: absolute; font-size: min(100cqh / 252, 100cqw / 56); transform: translateY(100cqh) rotate(-90deg); transform-origin: top left; }
+  .sidebar .lettering__art { position: absolute; margin: 0; font-size: calc(min(100cqh / 252, 100cqw / 56) * var(--enlarged)); transform: translateY(100cqh) rotate(-90deg) scale(calc(1 / var(--enlarged))); }
   /* Phones show it below the albums instead. */
   .library__content > .lettering { display: none; }
   /* In the sidebar the playlists look like its other links. */
@@ -207,9 +207,13 @@ ul { margin: 0; padding: 0; list-style: none; }
 /* Items outside the window are not drawn, which keeps large libraries fast. */
 .albums { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: var(--space-lg) var(--space-md); padding: 0 var(--space-md); }
 .albums > li { content-visibility: auto; contain-intrinsic-size: auto 176px auto 232px; }
-/* The lettering is 180 columns of 0.7em each. Its text size makes it as wide as the albums above. */
-.lettering { container-type: inline-size; margin-top: var(--space-3xl); padding: 0 var(--space-md); -webkit-user-select: none; user-select: none; }
-.lettering__art { margin: 0; color: var(--color-accent); font-family: var(--font-body); font-stretch: normal; font-size: calc(100cqi / 126); line-height: 1.12; }
+/*
+ * The lettering is 180 columns of 0.7em each. Its text size makes it as wide as the albums above.
+ * Android's web view draws no text smaller than 8px, so it is drawn larger and scaled down. The
+ * negative margin gives back the height that the scaling leaves empty (25 lines of 1.12em).
+ */
+.lettering { --enlarged: 4; container-type: inline-size; margin-top: var(--space-3xl); padding: 0 var(--space-md); overflow: hidden; -webkit-user-select: none; user-select: none; }
+.lettering__art { width: max-content; margin: 0 0 calc(-28em * (1 - 1 / var(--enlarged))); color: var(--color-accent); font-family: var(--font-body); font-stretch: normal; font-size: calc(100cqi / 126 * var(--enlarged)); line-height: 1.12; transform: scale(calc(1 / var(--enlarged))); transform-origin: top left; }
 .lettering__edge { color: color-mix(in oklab, var(--color-accent) 40%, transparent); }
 .album { display: grid; align-content: start; }
 .album__cover { position: relative; display: grid; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--color-ink); cursor: pointer; }
@@ -513,6 +517,8 @@ ul { margin: 0; padding: 0; list-style: none; }
   transition: --expanded var(--dur-long) var(--ease-glide);
 }
 .player.is-expanded { --expanded: 1; }
+/* Touch scrolling would otherwise move the library behind the player. */
+html:has(.player[open]) { overflow: hidden; }
 /* The cover takes the height that the rest leaves free. */
 .player[open] { --player-controls: 568px; --player-width: min(100%, 480px, max(100dvh - var(--player-controls), 80px)); display: flex; flex-direction: column; align-items: center; }
 .player::backdrop { background: transparent; }
