@@ -2,6 +2,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import type { NowPlaying, Timeline } from "./now-playing";
 
 export type Song = {
   id: number;
@@ -104,6 +105,22 @@ export const prepareSong = (song: number) => call<void>("prepare_song", { song }
 /** Phones and tablets put apps to sleep that are not visible, unless they play music. */
 export const startBackgroundPlayback = () => call<void>("start_background_playback");
 export const stopBackgroundPlayback = () => call<void>("stop_background_playback");
+
+/**
+ * Tells the lock screen, the notification and the car what plays. Only Android needs this:
+ * other web views pass on what the page tells `navigator.mediaSession`.
+ */
+export const showNowPlaying = (song: NowPlaying) => call<void>("show_now_playing", { song });
+export const clearNowPlaying = () => call<void>("clear_now_playing");
+export const showTimeline = (timeline: Timeline) => call<void>("show_timeline", { timeline });
+
+export type MediaButton =
+  | { button: "play" | "pause" | "next" | "previous" }
+  | { button: "seek"; seconds: number };
+
+/** The buttons of the lock screen, the notification and the car. Only Android sends any. */
+export const followMediaButtons = (onPress: (press: MediaButton) => void) =>
+  call<void>("follow_media_buttons", { buttons: new Channel<MediaButton>(onPress) });
 
 export const songUrl = (streamUrl: string, song: number) => `${streamUrl}/songs/${song}`;
 export const coverUrl = (streamUrl: string, album: number) => `${streamUrl}/covers/${album}`;
