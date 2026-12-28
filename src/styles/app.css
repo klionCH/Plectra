@@ -517,6 +517,8 @@ ul { margin: 0; padding: 0; list-style: none; }
   transition: --expanded var(--dur-long) var(--ease-glide);
 }
 .player.is-expanded { --expanded: 1; }
+/* Touch scrolling would otherwise move the library behind the player. */
+html:has(.player[open]) { overflow: hidden; }
 /* The cover takes the height that the rest leaves free. */
 .player[open] { --player-controls: 568px; --player-width: min(100%, 480px, max(100dvh - var(--player-controls), 80px)); display: flex; flex-direction: column; align-items: center; }
 .player::backdrop { background: transparent; }
