@@ -1,4 +1,5 @@
 use std::{
+    collections::HashSet,
     fs, io,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
@@ -57,6 +58,14 @@ impl FileCache {
 
     pub fn clear(&self) -> Result<()> {
         self.delete_files(|path| !is_unfinished(path))
+    }
+
+    /// Deletes every finished file whose name is not among `names`.
+    pub fn keep_only(&self, names: &HashSet<String>) -> Result<()> {
+        let is_wanted = |path: &Path| {
+            path.file_name().and_then(|name| name.to_str()).is_some_and(|name| names.contains(name))
+        };
+        self.delete_files(|path| !is_unfinished(path) && !is_wanted(path))
     }
 
     fn finish(&self, unfinished: &Path, name: &str) -> Result<PathBuf> {
@@ -182,6 +191,24 @@ mod tests {
         cache.find("used");
         cache.save("new", &[0; 10]).unwrap();
         assert!(cache.find("used").is_some());
+    }
+
+    #[test]
+    fn unwanted_file_is_deleted() {
+        let (_folder, cache) = cache(20);
+        cache.save("wanted", &[0; 5]).unwrap();
+        cache.save("unwanted", &[0; 5]).unwrap();
+        cache.keep_only(&HashSet::from(["wanted".to_owned()])).unwrap();
+        assert_eq!(cache.find("unwanted"), None);
+    }
+
+    #[test]
+    fn wanted_file_is_kept() {
+        let (_folder, cache) = cache(20);
+        cache.save("wanted", &[0; 5]).unwrap();
+        cache.save("unwanted", &[0; 5]).unwrap();
+        cache.keep_only(&HashSet::from(["wanted".to_owned()])).unwrap();
+        assert!(cache.find("wanted").is_some());
     }
 
     #[test]

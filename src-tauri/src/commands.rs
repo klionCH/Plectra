@@ -94,6 +94,11 @@ pub async fn prepare_song(app: AppHandle, service: State<'_, AppService>, song: 
 }
 
 #[tauri::command]
+pub async fn prepare_album_starts(app: AppHandle, service: State<'_, AppService>) -> Result<()> {
+    service.get(&app).await?.prepare_album_starts().await
+}
+
+#[tauri::command]
 pub async fn scan(
     app: AppHandle,
     service: State<'_, AppService>,

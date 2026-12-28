@@ -122,6 +122,28 @@ fn titled(title: &str) -> Vec<u8> {
     flac(&[("TITLE", title)], 60)
 }
 
+/// The app keeps the first megabyte of an album's first song.
+const SAVED_START: usize = 1024 * 1024;
+
+fn long_song(title: &str) -> Vec<u8> {
+    lengthened(titled(title))
+}
+
+/// Large enough for a saved start. Every byte differs from its neighbours, so a wrong order shows.
+fn lengthened(mut song: Vec<u8>) -> Vec<u8> {
+    song.extend((0..3 * SAVED_START).map(|position| (position % 251) as u8));
+    song
+}
+
+/// Everything that arrives before the answer breaks off.
+async fn received_until_failure(mut answer: reqwest::Response) -> Vec<u8> {
+    let mut received = Vec::new();
+    while let Ok(Some(piece)) = answer.chunk().await {
+        received.extend_from_slice(&piece);
+    }
+    received
+}
+
 #[tokio::test]
 async fn new_app_starts_signed_out() {
     let app = App::signed_out().await;
@@ -729,4 +751,77 @@ async fn sign_out_deletes_saved_songs() {
     app.play(song, None).await.bytes().await.unwrap();
     app.service.sign_out().await.unwrap();
     assert_eq!(std::fs::read_dir(app.folder.path().join("songs")).unwrap().count(), 0);
+}
+
+#[tokio::test]
+async fn album_start_plays_while_nextcloud_is_unreachable() {
+    let app = App::ready().await;
+    let content = long_song("A");
+    let song = app.add_song(content.clone()).await;
+    app.service.prepare_album_starts().await.unwrap();
+    app.nextcloud.turn_off();
+    let received = received_until_failure(app.play(song, None).await).await;
+    assert_eq!(received, content[..SAVED_START]);
+}
+
+#[tokio::test]
+async fn song_with_a_saved_start_plays_whole() {
+    let app = App::ready().await;
+    let content = long_song("A");
+    let song = app.add_song(content.clone()).await;
+    app.service.prepare_album_starts().await.unwrap();
+    let answer = app.play(song, None).await;
+    assert_eq!(answer.bytes().await.unwrap(), content);
+}
+
+#[tokio::test]
+async fn song_with_a_saved_start_reports_the_whole_range() {
+    let app = App::ready().await;
+    let content = long_song("A");
+    let song = app.add_song(content.clone()).await;
+    app.service.prepare_album_starts().await.unwrap();
+    let answer = app.play(song, Some("bytes=0-")).await;
+    let expected = format!("bytes 0-{}/{}", content.len() - 1, content.len());
+    assert_eq!(answer.headers()["content-range"], expected);
+}
+
+#[tokio::test]
+async fn song_with_a_saved_start_can_still_seek() {
+    let app = App::ready().await;
+    let content = long_song("A");
+    let song = app.add_song(content.clone()).await;
+    app.service.prepare_album_starts().await.unwrap();
+    let answer = app.play(song, Some("bytes=2000000-2000009")).await;
+    assert_eq!(answer.bytes().await.unwrap(), content[2_000_000..2_000_010]);
+}
+
+#[tokio::test]
+async fn album_start_is_downloaded_once() {
+    let app = App::ready().await;
+    app.add_song(long_song("A")).await;
+    app.service.prepare_album_starts().await.unwrap();
+    let before = app.nextcloud.downloads();
+    app.service.prepare_album_starts().await.unwrap();
+    assert_eq!(app.nextcloud.downloads(), before);
+}
+
+#[tokio::test]
+async fn small_song_gets_no_saved_start() {
+    let app = App::ready().await;
+    app.add_song(titled("A")).await;
+    let before = app.nextcloud.downloads();
+    app.service.prepare_album_starts().await.unwrap();
+    assert_eq!(app.nextcloud.downloads(), before);
+}
+
+#[tokio::test]
+async fn only_the_first_song_of_an_album_gets_a_saved_start() {
+    let app = App::ready().await;
+    app.nextcloud.put("Music/Album/1.flac", flac(&[("TITLE", "A"), ("TRACKNUMBER", "1")], 60));
+    let second = flac(&[("TITLE", "B"), ("TRACKNUMBER", "2")], 60);
+    app.nextcloud.put("Music/Album/2.flac", lengthened(second));
+    app.scan().await;
+    let before = app.nextcloud.downloads();
+    app.service.prepare_album_starts().await.unwrap();
+    assert_eq!(app.nextcloud.downloads(), before);
 }

@@ -1,14 +1,14 @@
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 
 use axum::{
     body::{Body, Bytes},
-    http::{HeaderMap, StatusCode, header},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
-use futures_util::{Stream, StreamExt, stream};
+use futures_util::{Stream, StreamExt, future, stream};
 use tokio::task::AbortHandle;
 
 use crate::{
@@ -16,6 +16,8 @@ use crate::{
     database::{Database, StoredFile},
     file_cache::{CacheWriter, FileCache, cache_name},
     nextcloud::NextcloudClient,
+    song_starts::{SongStarts, is_from_beginning},
+    tags,
 };
 
 /// Passed on from Nextcloud. Without them the player could not seek.
@@ -27,6 +29,7 @@ const FORWARDED_HEADERS: [header::HeaderName; 4] =
 pub struct Songs {
     database: Arc<Database>,
     cache: Arc<FileCache>,
+    starts: Arc<SongStarts>,
     preparation: Arc<Mutex<Option<AbortHandle>>>,
 }
 
@@ -36,8 +39,8 @@ pub enum SongFile {
 }
 
 impl Songs {
-    pub fn new(database: Arc<Database>, cache: Arc<FileCache>) -> Self {
-        Self { database, cache, preparation: Arc::default() }
+    pub fn new(database: Arc<Database>, cache: Arc<FileCache>, starts: Arc<SongStarts>) -> Self {
+        Self { database, cache, starts, preparation: Arc::default() }
     }
 
     pub fn find(&self, song: i64) -> Result<SongFile> {
@@ -59,6 +62,11 @@ impl Songs {
         file: &StoredFile,
         range: Option<&header::HeaderValue>,
     ) -> Result<Response> {
+        if is_from_beginning(range)
+            && let Some(start) = self.starts.find(file)
+        {
+            return self.stream_after_start(client.clone(), file, &start, range.is_some()).await;
+        }
         let answer = client.open(&file.path, range).await?;
         let status = answer.status();
         let is_whole_song = status.is_success() && answer.content_length() == Some(file.size);
@@ -72,6 +80,24 @@ impl Songs {
         } else {
             Body::from_stream(answer.bytes_stream())
         };
+        Ok((status, headers, body).into_response())
+    }
+
+    /// Answers at once from the saved start of the song and fetches the rest meanwhile.
+    async fn stream_after_start(
+        &self,
+        client: NextcloudClient,
+        file: &StoredFile,
+        start: &Path,
+        is_range: bool,
+    ) -> Result<Response> {
+        let start = tokio::fs::read(start).await.map_err(|cause| Error::Storage(cause.into()))?;
+        let rest = rest_of_song(client, file.path.clone(), start.len() as u64);
+        let pieces = stream::once(future::ready(Ok(Bytes::from(start)))).chain(rest);
+        let copy = self.start_copy(file).await?;
+        let body =
+            Body::from_stream(save_while_reading(Box::pin(pieces), self.cache.clone(), copy));
+        let (status, headers) = whole_song_headers(file, is_range);
         Ok((status, headers, body).into_response())
     }
 
@@ -119,6 +145,43 @@ impl Songs {
     async fn start_copy(&self, file: &StoredFile) -> Result<CacheWriter> {
         self.cache.write(cache_name(&file.path, &file.etag), file.size).await
     }
+}
+
+/// Opens the connection only when the saved start has been sent, so the player need not wait.
+fn rest_of_song(
+    client: NextcloudClient,
+    path: String,
+    from: u64,
+) -> impl Stream<Item = Result<Bytes>> {
+    stream::once(async move {
+        let range = HeaderValue::from_str(&format!("bytes={from}-"))
+            .map_err(|cause| Error::Internal(cause.into()))?;
+        let answer = client.open(&path, Some(&range)).await?;
+        if answer.status() != StatusCode::PARTIAL_CONTENT {
+            return Err(Error::Server { status: answer.status().as_u16() });
+        }
+        let pieces = answer.bytes_stream();
+        Ok(pieces.map(|piece| piece.map_err(|cause| Error::Unreachable(cause.without_url()))))
+    })
+    .flat_map(|opened| match opened {
+        Ok(pieces) => pieces.left_stream(),
+        Err(error) => stream::once(future::ready(Err(error))).right_stream(),
+    })
+}
+
+/// What Nextcloud would answer for the whole song. A range from the first byte gets 206.
+fn whole_song_headers(file: &StoredFile, is_range: bool) -> (StatusCode, HeaderMap) {
+    let mut headers = HeaderMap::new();
+    headers.insert(header::CONTENT_TYPE, tags::content_type(&file.path));
+    headers.insert(header::CONTENT_LENGTH, HeaderValue::from(file.size));
+    headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+    if !is_range {
+        return (StatusCode::OK, headers);
+    }
+    let whole_range = format!("bytes 0-{}/{}", file.size.saturating_sub(1), file.size);
+    let whole_range = HeaderValue::from_str(&whole_range).expect("digits are a valid header");
+    headers.insert(header::CONTENT_RANGE, whole_range);
+    (StatusCode::PARTIAL_CONTENT, headers)
 }
 
 /// Passes every piece on, even if saving it fails: a full disk must not stop the music.

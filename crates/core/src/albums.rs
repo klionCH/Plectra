@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::{
     song::{Album, LibraryContent, Song},
@@ -49,6 +49,17 @@ pub fn arrange(songs: Vec<StoredSong>) -> LibraryContent {
         content.albums.push(album);
     }
     content
+}
+
+/// The song each album starts with, in the order of the albums.
+pub fn first_songs(content: &LibraryContent) -> Vec<i64> {
+    let mut seen_albums = HashSet::new();
+    content
+        .songs
+        .iter()
+        .filter(|song| seen_albums.insert(song.album_id))
+        .map(|song| song.id)
+        .collect()
 }
 
 fn into_album(mut songs: Vec<StoredSong>) -> Option<(Album, Vec<StoredSong>)> {
@@ -106,6 +117,25 @@ mod tests {
 
     fn titles(content: &LibraryContent) -> Vec<&str> {
         content.albums.iter().map(|album| album.title.as_str()).collect()
+    }
+
+    #[test]
+    fn each_album_starts_with_its_first_track() {
+        let mut second = song(1, "A/Hits/2.mp3", "A", Some("Hits"));
+        let mut first = song(2, "A/Hits/1.mp3", "A", Some("Hits"));
+        second.tags.track = Some(2);
+        first.tags.track = Some(1);
+        assert_eq!(first_songs(&arrange(vec![second, first])), [2]);
+    }
+
+    #[test]
+    fn every_album_has_a_first_song() {
+        let content = arrange(vec![
+            song(1, "A/Hits/1.mp3", "A", Some("Hits")),
+            song(2, "B/Live/1.mp3", "B", Some("Live")),
+            song(3, "B/Live/2.mp3", "B", Some("Live")),
+        ]);
+        assert_eq!(first_songs(&content), [1, 2]);
     }
 
     #[test]
