@@ -18,6 +18,7 @@ mod service;
 mod settings;
 mod song;
 mod song_paths;
+mod song_starts;
 mod songs;
 mod stream;
 mod tags;

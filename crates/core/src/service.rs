@@ -20,12 +20,15 @@ use crate::{
     playlists::Playlists,
     scanner::Scanner,
     settings::{ScanTime, Settings, SettingsFile},
+    song_starts::SongStarts,
     songs::Songs,
     stream::{self, Media},
 };
 
 const SONG_CACHE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const COVER_CACHE_BYTES: u64 = 256 * 1024 * 1024;
+/// Room for the starts of about 250 albums.
+const START_CACHE_BYTES: u64 = 256 * 1024 * 1024;
 
 /// Keeps the app password safe. Each platform brings its own keychain.
 pub trait CredentialStore: Send + Sync {
@@ -65,6 +68,7 @@ pub struct MusicService {
     database: Arc<Database>,
     client: Arc<RwLock<Option<NextcloudClient>>>,
     songs: Songs,
+    starts: Arc<SongStarts>,
     song_cache: Arc<FileCache>,
     cover_cache: Arc<FileCache>,
     stream_url: String,
@@ -95,7 +99,9 @@ impl MusicService {
         let client = Arc::new(RwLock::new(None));
         let song_cache = Arc::new(FileCache::open(folder.join("songs"), SONG_CACHE_BYTES)?);
         let cover_cache = Arc::new(FileCache::open(folder.join("covers"), COVER_CACHE_BYTES)?);
-        let songs = Songs::new(database.clone(), song_cache.clone());
+        let start_cache = Arc::new(FileCache::open(folder.join("starts"), START_CACHE_BYTES)?);
+        let starts = Arc::new(SongStarts::new(start_cache));
+        let songs = Songs::new(database.clone(), song_cache.clone(), starts.clone());
         let covers = Covers::new(database.clone(), cover_cache.clone());
         let media = Media { client: client.clone(), songs: songs.clone(), covers };
         Ok(Self {
@@ -104,6 +110,7 @@ impl MusicService {
             database,
             client,
             songs,
+            starts,
             song_cache,
             cover_cache,
             stream_url: stream::serve(media).await?,
@@ -222,6 +229,7 @@ impl MusicService {
         self.songs.stop_preparing();
         self.song_cache.clear()?;
         self.cover_cache.clear()?;
+        self.starts.clear()?;
         if let Some(client) = self.client.write().await.take() {
             tokio::spawn(async move { client.revoke_app_password().await });
         }
@@ -304,6 +312,17 @@ impl MusicService {
     /// Downloads the song that comes next, so it starts at once and survives a lost connection.
     pub async fn prepare_song(&self, song: i64) -> Result<()> {
         self.songs.prepare(song, self.client().await?)
+    }
+
+    /// Saves the beginning of every album, so albums start without waiting for Nextcloud.
+    pub async fn prepare_album_starts(&self) -> Result<()> {
+        let client = self.client().await?;
+        let first_songs = albums::first_songs(&self.library()?);
+        let mut files = Vec::with_capacity(first_songs.len());
+        for song in first_songs {
+            files.extend(self.database.song_file(song)?);
+        }
+        self.starts.prepare(&files, &client).await
     }
 
     pub async fn scan(&self, on_progress: impl Fn(ScanProgress)) -> Result<ScanSummary> {

@@ -102,6 +102,9 @@ export const lyrics = (song: number) => call<Lyrics>("lyrics", { song });
 /** Downloads a song ahead of time, so it starts without waiting. */
 export const prepareSong = (song: number) => call<void>("prepare_song", { song });
 
+/** Saves the beginning of every album, so albums start at once. Resolves when all are saved. */
+export const prepareAlbumStarts = () => call<void>("prepare_album_starts");
+
 /** Phones and tablets put apps to sleep that are not visible, unless they play music. */
 export const startBackgroundPlayback = () => call<void>("start_background_playback");
 export const stopBackgroundPlayback = () => call<void>("stop_background_playback");

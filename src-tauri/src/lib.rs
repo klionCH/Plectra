@@ -34,6 +34,7 @@ pub fn run() {
             commands::library,
             commands::lyrics,
             commands::prepare_song,
+            commands::prepare_album_starts,
             commands::scan,
             commands::start_background_playback,
             commands::stop_background_playback,

@@ -40,6 +40,7 @@ export class Library {
     }
     this.isLoaded = true;
     if (this.songs.length === 0 || (await scansOnOpen())) await this.scan();
+    else prepareAlbumStarts();
   }
 
   async scan() {
@@ -49,6 +50,7 @@ export class Library {
     try {
       const summary = await api.scan((progress) => this.#showProgress(progress));
       await this.#refresh();
+      prepareAlbumStarts();
       if (summary.skipped > 0) this.problem = skippedMessage(summary.skipped);
     } catch (error) {
       if (!wasCancelled(error)) this.problem = this.#scanProblem(error);
@@ -82,6 +84,11 @@ const skippedMessage = (count: number) =>
   count === 1
     ? "1 song couldn’t be read. Scan again to retry."
     : `${count} songs couldn’t be read. Scan again to retry.`;
+
+/** Without them, albums just take a moment longer to start. */
+function prepareAlbumStarts() {
+  api.prepareAlbumStarts().catch((error) => console.warn("Album starts were not saved", error));
+}
 
 /** Scanning is the safe choice when the setting cannot be read: it only looks for changes. */
 async function scansOnOpen(): Promise<boolean> {
