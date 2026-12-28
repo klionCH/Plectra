@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { MediaQuery } from "svelte/reactivity";
   import { coverUrl } from "../lib/api";
   import { artistName } from "../lib/artists";
+  import { WIDE_WINDOW } from "../lib/layout";
   import type { Player } from "../lib/player.svelte";
   import { albumLink, QUEUE_LINK } from "../lib/routes";
   import ArtistLink from "./ArtistLink.svelte";
@@ -13,6 +15,8 @@
   type Props = { player: Player; streamUrl: string; onOpen: () => void };
   let { player, streamUrl, onOpen }: Props = $props();
 
+  /** On a phone the whole song area opens the player; a link in it is too easily hit by mistake. */
+  const isWide = new MediaQuery(WIDE_WINDOW);
   const progress = $derived(player.duration > 0 ? player.elapsed / player.duration : 0);
 </script>
 
@@ -28,7 +32,11 @@
       {:else}
         <span class="mini__text">
           <a class="mini__title" href={albumLink(player.song.albumId)}>{player.song.title}</a>
-          <ArtistLink class="mini__artist" name={artistName(player.song)} />
+          {#if isWide.current}
+            <ArtistLink class="mini__artist" name={artistName(player.song)} />
+          {:else}
+            <span class="mini__artist">{artistName(player.song)}</span>
+          {/if}
         </span>
       {/if}
     </div>
