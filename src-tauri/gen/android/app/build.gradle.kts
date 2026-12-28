@@ -1,4 +1,5 @@
 import java.util.Properties
+import javax.inject.Inject
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -27,6 +28,60 @@ val certificateCheckVersion = file("../../../../Cargo.lock").readText()
     .substringAfter("name = \"rustls-platform-verifier-android\"")
     .substringAfter("version = \"")
     .substringBefore("\"")
+
+/** The certificate check's own package, which holds its network security config. */
+val certificateCheckPackage: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
+/**
+ * An app has a single network security config, and ours would replace the one of the certificate
+ * check. That one lets Android download revocation lists over http from the hosts of known
+ * certificate authorities. Without them, Android reports valid certificates as revoked.
+ * So the build joins both, and new hosts arrive with each update of the certificate check.
+ */
+abstract class JoinNetworkSecurityConfigs : DefaultTask() {
+    @get:InputFiles
+    abstract val certificateCheck: ConfigurableFileCollection
+
+    @get:InputFile
+    abstract val ownConfig: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val resources: DirectoryProperty
+
+    @get:Inject
+    abstract val archives: ArchiveOperations
+
+    @TaskAction
+    fun join() {
+        val end = "</network-security-config>"
+        val theirs = archives.zipTree(certificateCheck.singleFile)
+            .matching { include("res/xml/network_security_config.xml") }
+            .singleFile.readText()
+        val ours = ownConfig.get().asFile.readText()
+        check(theirs.contains(end) && ours.contains(end)) { "A network security config has no end" }
+        val ownRules = ours.substringAfter("<network-security-config>").substringBefore(end)
+        val joined = resources.file("xml/network_security_config.xml").get().asFile
+        joined.parentFile.mkdirs()
+        joined.writeText(theirs.replace(end, "$ownRules$end"))
+    }
+}
+
+val joinNetworkSecurityConfigs = tasks.register<JoinNetworkSecurityConfigs>("joinNetworkSecurityConfigs") {
+    certificateCheck.from(certificateCheckPackage)
+    ownConfig.set(file("src/main/network_security_config.xml"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.res?.addGeneratedSourceDirectory(
+            joinNetworkSecurityConfigs,
+            JoinNetworkSecurityConfigs::resources,
+        )
+    }
+}
 
 android {
     compileSdk = 37
@@ -97,6 +152,7 @@ rust {
 
 dependencies {
     implementation("org.rustls:rustls-platform-verifier:$certificateCheckVersion")
+    certificateCheckPackage("org.rustls:rustls-platform-verifier:$certificateCheckVersion@aar")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.activity:activity-ktx:1.10.1")

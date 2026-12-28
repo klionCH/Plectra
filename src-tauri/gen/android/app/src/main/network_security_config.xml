@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Our own rules. The build adds them to the rules of the certificate check (build.gradle.kts). -->
 <network-security-config>
     <!-- The web view gets songs and covers from the app itself, which never leaves the device. -->
     <domain-config cleartextTrafficPermitted="true">
