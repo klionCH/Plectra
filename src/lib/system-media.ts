@@ -1,14 +1,30 @@
 import * as api from "./api";
 import { coverUrl, type Album, type MediaButton, type Song } from "./api";
-import { nowPlaying, positionWithin, type NowPlaying, type Timeline } from "./now-playing";
+import {
+  isSameDescription,
+  nowPlaying,
+  positionWithin,
+  type NowPlaying,
+  type Timeline,
+} from "./now-playing";
 import type { Player } from "./player.svelte";
+
+/** Android drops updates of the notification that come too often. */
+let described: NowPlaying | undefined;
 
 /**
  * Tells the media displays of the system what plays: the lock screen, the notification, the car
  * and the media keys. Without this they only know the window title.
  */
-export function describeSong(song: Song | undefined, album: Album | undefined, seconds: number, streamUrl: string) {
+export function describeSong(
+  song: Song | undefined,
+  album: Album | undefined,
+  seconds: number,
+  streamUrl: string,
+) {
   const playing = song && nowPlaying(song, album, seconds, coverUrl(streamUrl, song.albumId));
+  if (isSameDescription(playing, described)) return;
+  described = playing;
   describeInWebView(playing);
   const told = playing ? api.showNowPlaying(playing) : api.clearNowPlaying();
   told.catch((error) => console.warn("The system could not be told what plays", error));
