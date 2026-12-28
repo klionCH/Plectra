@@ -3,4 +3,8 @@
     <string name="main_activity_title">"Plectra"</string>
     <string name="playback">Playback</string>
     <string name="playing">Playing music</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="previous">Previous</string>
+    <string name="next">Next</string>
 </resources>

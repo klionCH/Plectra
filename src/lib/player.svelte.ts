@@ -1,6 +1,7 @@
 import { untrack } from "svelte";
 import { prepareSong, songUrl, type Song } from "./api";
 import { songToLoadAhead } from "./load-ahead";
+import { STOPPED_AT_START, type Timeline } from "./now-playing";
 import { jumpTarget, nextPosition } from "./playback-clock";
 import type { Playback } from "./resume";
 import * as queues from "./queue";
@@ -27,6 +28,8 @@ export class Player {
   /** Moves evenly with every frame, unlike the position the browser reports. */
   elapsed = $state(0);
   error = $state("");
+  /** For the system, which moves the position on by itself. `elapsed` changes too often for it. */
+  timeline = $state.raw<Timeline>(STOPPED_AT_START);
   #volume = $state(loadVolume());
   #duration = $state(0);
   #queue = $state.raw(NOTHING);
@@ -112,6 +115,7 @@ export class Player {
     this.repeat = playback.repeat;
     this.isShuffled = playback.isShuffled;
     this.elapsed = playback.seconds;
+    this.timeline = { seconds: playback.seconds, isMoving: false };
   }
 
   pause() {
@@ -164,6 +168,7 @@ export class Player {
   seek(seconds: number) {
     this.#audio.currentTime = seconds;
     this.elapsed = seconds;
+    this.timeline = { seconds, isMoving: this.isPlaying && !this.#isWaitingForData };
   }
 
   seekBy(seconds: number) {
@@ -192,13 +197,26 @@ export class Player {
       this.isPlaying = true;
       this.#followAudio();
     });
-    whilePlaying("pause", () => (this.isPlaying = false));
-    whilePlaying("waiting", () => (this.#isWaitingForData = true));
-    whilePlaying("playing", () => (this.#isWaitingForData = false));
+    whilePlaying("pause", () => {
+      this.isPlaying = false;
+      this.#markTimeline(audio, false);
+    });
+    whilePlaying("waiting", () => {
+      this.#isWaitingForData = true;
+      this.#markTimeline(audio, false);
+    });
+    whilePlaying("playing", () => {
+      this.#isWaitingForData = false;
+      this.#markTimeline(audio, true);
+    });
     whilePlaying("timeupdate", () => this.#prepareNext());
     whilePlaying("durationchange", () => (this.#duration = knownLength(audio.duration)));
     whilePlaying("ended", () => this.#continue());
     whilePlaying("error", () => this.#fail());
+  }
+
+  #markTimeline(audio: HTMLAudioElement, isMoving: boolean) {
+    this.timeline = { seconds: audio.currentTime, isMoving };
   }
 
   #following(): Queue<Song> {
@@ -221,6 +239,7 @@ export class Player {
     const url = songUrl(this.#streamUrl, this.song.id);
     this.#audio.src = fromSeconds > 0 ? `${url}#t=${fromSeconds}` : url;
     this.elapsed = fromSeconds;
+    this.timeline = { seconds: fromSeconds, isMoving: false };
     this.#isLoaded = true;
     this.#play();
   }
@@ -289,6 +308,7 @@ export class Player {
 
   #reset() {
     this.elapsed = 0;
+    this.timeline = STOPPED_AT_START;
     this.#duration = 0;
     this.error = "";
   }

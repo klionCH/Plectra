@@ -9,7 +9,7 @@ use tauri::{AppHandle, State, ipc::Channel};
 use crate::{
     accent::{self, Rgb},
     app_service::AppService,
-    playback,
+    playback::{self, NowPlaying, Timeline},
 };
 
 #[tauri::command]
@@ -201,6 +201,26 @@ pub async fn start_background_playback(app: AppHandle) -> Result<()> {
 #[tauri::command]
 pub async fn stop_background_playback(app: AppHandle) -> Result<()> {
     playback::stop(&app)
+}
+
+#[tauri::command]
+pub async fn show_now_playing(app: AppHandle, song: NowPlaying) -> Result<()> {
+    playback::show_now_playing(&app, song)
+}
+
+#[tauri::command]
+pub async fn clear_now_playing(app: AppHandle) -> Result<()> {
+    playback::clear_now_playing(&app)
+}
+
+#[tauri::command]
+pub async fn show_timeline(app: AppHandle, timeline: Timeline) -> Result<()> {
+    playback::show_timeline(&app, timeline)
+}
+
+#[tauri::command]
+pub async fn follow_media_buttons(app: AppHandle, buttons: Channel) -> Result<()> {
+    playback::follow_buttons(&app, buttons)
 }
 
 /// Nothing if the system has no accent color, or does not tell it.

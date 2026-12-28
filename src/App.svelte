@@ -7,7 +7,7 @@
   import { Player } from "./lib/player.svelte";
   import { forgetPlayback } from "./lib/resume";
   import { followShortcuts } from "./lib/shortcuts";
-  import { followSystemButtons } from "./lib/system-media";
+  import { describeTimeline, followSystemButtons } from "./lib/system-media";
   import ChooseFolder from "./screens/ChooseFolder.svelte";
   import LibraryScreen from "./screens/Library.svelte";
   import SignIn from "./screens/SignIn.svelte";
@@ -22,6 +22,7 @@
 
   onMount(load);
   $effect(() => followPlayback(player.isPlaying));
+  $effect(() => describeTimeline(player.timeline, player.duration));
 
   async function load() {
     problem = "";

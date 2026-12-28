@@ -129,7 +129,7 @@
   }
 
   const playingAlbum = $derived(player.song && library.album(player.song.albumId));
-  $effect(() => describeSong(player.song, playingAlbum, streamUrl));
+  $effect(() => describeSong(player.song, playingAlbum, player.duration, streamUrl));
 
   onMount(() => {
     void open();
